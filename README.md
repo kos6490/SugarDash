@@ -1,6 +1,6 @@
-# DropThatSugar
+# SugarDash
 
-제1형 당뇨병 아동의 자가 관리 교육을 위한 기능성 게임 (Serious Game)
+제1형·제2형 당뇨병 아동의 자가 관리 교육을 위한 기능성 게임 (Serious Game)
 
 > 처음 [2. 초기 설정](#2-초기-설정)을 순서대로 끝까지 진행할 것, 막히면 [3. 문제 해결](#3-문제-해결)부터 확인할 것
 
@@ -62,8 +62,8 @@ Unity Hub
 위 폴더 위치로 이동 후 아래 명령어를 순서대로 실행
 
 ```bash
-git clone https://github.com/kos6490/DropThatSugar.git
-cd DropThatSugar
+git clone https://github.com/kos6490/SugarDash.git
+cd SugarDash
 git lfs install
 git lfs pull
 git config core.hooksPath .githooks
@@ -85,7 +85,7 @@ git config core.hooksPath .githooks
 ### 2-4. 프로젝트 열기
 
 1. Hub `Projects > Add > Add project from disk`
-2. 2-2에서 클론한 `DropThatSugar` 폴더(`Assets/`가 있는 폴더, 예: `C:\dev\DropThatSugar`, `~/dev/DropThatSugar`) 선택 후 열기
+2. 2-2에서 클론한 `SugarDash` 폴더(`Assets/`가 있는 폴더, 예: `C:\dev\SugarDash`, `~/dev/SugarDash`) 선택 후 열기
 3. 첫 실행은 오래 걸릴 수 있음
 
 ### 2-5. 스크립트 편집기 연동
@@ -105,7 +105,7 @@ git config core.hooksPath .githooks
 
 - [ ] Console에 빨간 에러 없음 (노란 경고는 무시 가능)
 - [ ] 상단 메뉴에 XCharts 표시
-- [ ] Project 창에서 `Assets/TutorialInfo/Scripts/Readme.cs`를 클릭하면 2-5에서 지정한 IDE로 열림
+- [ ] Project 창에서 `Assets/_Project/Scripts/Bootstrap/GameBootstrapper.cs`를 더블클릭하면 2-5에서 지정한 IDE로 열림
 - [ ] 에디터 버전이 `6000.3.26f1`과 일치 (Windows `Help > About Unity`, macOS `Unity > About Unity`)
 - [ ] Unity 종료 후 `git status`가 `nothing to commit, working tree clean` or `no changes added to commit`
 
@@ -115,7 +115,7 @@ git config core.hooksPath .githooks
 
 씬·프리팹 충돌 시 Unity 전용 병합 도구를 쓰기 위한 로컬 설정, 리포마다 1회 필요
 
-1. 2-2에서 클론한 `DropThatSugar` 폴더(예: `C:\dev\DropThatSugar`, `~/dev/DropThatSugar`)에서 터미널을 열고, 아래 명령어를 실행해 로컬 설정 파일을 열기
+1. 2-2에서 클론한 `SugarDash` 폴더(예: `C:\dev\SugarDash`, `~/dev/SugarDash`)에서 터미널을 열고, 아래 명령어를 실행해 로컬 설정 파일을 열기
 
 ```bash
 git config --local -e
@@ -198,6 +198,7 @@ git mergetool
 
 ## 4. 협업 규칙
 
+- **작업 전에 [docs/team-rules.md](docs/team-rules.md)를 읽을 것.** AI 에이전트(Claude Code, Codex)를 쓰면 처음 한 번 에이전트에게 `docs/team-rules.md 0절대로 에이전트 설정해줘`라고 보낼 것
 - **`main` 직접 push 불가**, `dev` → `main`으로 PR (배포 시점) → 팀원 1명 승인 → Merge
 - **`dev` 직접 push 불가**, 작업 브랜치(`feat`, `fix` 등) → `dev`로 PR → 팀원 1명 승인 → Merge
 - 브랜치 전략: `main`은 항상 배포 가능한 상태 유지, `dev`는 잘 동작하는 개발 코드 상태 유지, `dev`에서 `feat`, `fix` 등 브랜치 생성 후 기능 추가, 버그 수정 등 작업 수행
@@ -215,3 +216,12 @@ git switch -c <작업 브랜치명>    # dev에서 작업 브랜치 생성
 - Unity 버전·패키지 변경은 합의 후 단독 PR (다른 작업과 섞지 않고 해당 변경만 담은 PR, 팀원의 에디터·패키지 버전이 같아야 함)
 - Newtonsoft.Json으로 역직렬화하는 클래스(DTO·세이브 데이터 등)에는 `[Preserve]` (`UnityEngine.Scripting`)를 붙이기. IL2CPP 빌드(iOS/Android)의 코드 스트리핑이 생성자·프로퍼티를 지워 기기에서만 깨지는 것을 방지
 - **공개 리포이므로 유료 에셋, API 키 커밋 금지**
+
+## 5. 사용한 외부 에셋
+
+| 에셋 | 위치 | 라이선스 | 출처 |
+| --- | --- | --- | --- |
+| 주아(Jua) 글꼴 | `Assets/_Project/Art/Fonts/Jua-Regular.ttf` | SIL Open Font License 1.1 (`Jua-OFL.txt`) | 우아한형제들, [google/fonts](https://github.com/google/fonts/tree/main/ofl/jua) |
+
+- 외부 에셋을 더하면 이 표에 한 줄을 더하고 라이선스 파일을 같은 폴더에 둔다. 라이선스가 불분명한 에셋은 커밋하지 않는다.
+

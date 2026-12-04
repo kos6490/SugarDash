@@ -1,0 +1,16 @@
+{
+    "name": "SugarDash.App",
+    "rootNamespace": "SugarDash.App",
+    "references": [
+        "SugarDash.Domain"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,20 @@
+{
+    "name": "SugarDash.Presentation",
+    "rootNamespace": "SugarDash.Presentation",
+    "references": [
+        "SugarDash.App",
+        "SugarDash.Domain",
+        "XCharts.Runtime",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

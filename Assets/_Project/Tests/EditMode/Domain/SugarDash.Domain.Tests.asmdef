@@ -1,0 +1,13 @@
+{
+    "name": "SugarDash.Domain.Tests",
+    "rootNamespace": "SugarDash.Domain.Tests",
+    "references": [
+        "SugarDash.Domain"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

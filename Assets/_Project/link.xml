@@ -1,0 +1,10 @@
+<!-- 빌드 때 지워지면 안 되는 엔진 타입. GameObject.CreatePrimitive가 붙이는 콜라이더가 장면에 없어 지워지면
+     기본 도형(구·캡슐·원기둥)이 만들어지다 멈춰 머티리얼 없이 분홍색으로 보인다(docs/build.md 2절). -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+</linker>

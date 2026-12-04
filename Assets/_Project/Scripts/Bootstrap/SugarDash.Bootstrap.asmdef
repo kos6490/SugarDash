@@ -1,0 +1,19 @@
+{
+    "name": "SugarDash.Bootstrap",
+    "rootNamespace": "SugarDash.Bootstrap",
+    "references": [
+        "SugarDash.Domain",
+        "SugarDash.App",
+        "SugarDash.Infrastructure",
+        "SugarDash.Presentation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,71 @@
+{
+  "configVersion": "0.1.0-type2",
+  "trackType": "type2",
+  "unit": "mg/dL",
+  "time": { "timeScale": 150 },
+  "glucose": {
+    "initial": 120, "min": 20, "max": 400,
+    "hypoThreshold": 70, "hypoReleaseMargin": 10,
+    "hyperThreshold": 250, "hyperReleaseMargin": 20,
+    "baseDecayPerSec": 0.3, "runDecayPerSec": 0.7,
+    "normalRangeMin": 70,
+    "normalRangeMax": 180
+  },
+  "display": { "delaySec": 4, "barGreenFrom": 90 },
+  "type2": {
+    "highHoldSec": 4,
+    "lowHoldSec": 4,
+    "noticeSec": 2,
+    "tellTimeLimitSec": 10,
+    "guardianPromptTimeLimitSec": 8,
+    "answerFeedbackSec": 1.5,
+    "resumeCountdownSec": 3,
+    "graceSec": 3,
+    "guardianSnackId": "juice",
+    "juiceChoiceFoodId": "juice"
+  },
+  "foods": [
+    {"id": "water", "totalRise": 0, "onsetRealMin": 1, "absorbRealMin": 1, "source": "ISPAD 2022 Nutritional management, Pediatr Diabetes 23(8):1297-1321, doi:10.1111/pedi.13429, PDF p.7 (sugar-free drinks including water)"},
+    {"id": "juice", "totalRise": 31.5, "onsetRealMin": 2.5, "absorbRealMin": 5, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (orange juice)"},
+    {"id": "soda", "totalRise": 31.5, "onsetRealMin": 2.5, "absorbRealMin": 5, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (regular soft drink)"},
+    {"id": "apple", "totalRise": 15, "onsetRealMin": 5, "absorbRealMin": 12.5, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (fruit); ISPAD 2022 Nutritional management, Pediatr Diabetes 23(8):1297-1321, doi:10.1111/pedi.13429, 9 GI (temperate fruits)"},
+    {"id": "cracker", "totalRise": 15, "onsetRealMin": 5, "absorbRealMin": 12.5, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (slower-acting carbohydrate: biscuits)"},
+    {"id": "chicken", "totalRise": 25, "onsetRealMin": 10, "absorbRealMin": 25, "source": "ISPAD 2022 Nutritional management, Pediatr Diabetes 23(8):1297-1321, doi:10.1111/pedi.13429, 10.1 Fat and protein"},
+    {"id": "pizza", "totalRise": 25, "onsetRealMin": 10, "absorbRealMin": 25, "source": "ISPAD 2022 Nutritional management, Pediatr Diabetes 23(8):1297-1321, doi:10.1111/pedi.13429, 10.1 Fat and protein"},
+    {"id": "burger", "totalRise": 25, "onsetRealMin": 10, "absorbRealMin": 25, "source": "ISPAD 2022 Nutritional management, Pediatr Diabetes 23(8):1297-1321, doi:10.1111/pedi.13429, 10.1 Fat and protein"}
+  ],
+  "runner": {
+    "foodRowIntervalMinSec": 4, "foodRowIntervalMaxSec": 7,
+    "restIntervalMinSec": 15, "restIntervalMaxSec": 25,
+    "restDurationSec": 3
+  },
+  "elimination": { "glucoseLow": 54, "glucoseHigh": 300 },
+  "score": {
+    "inRangePerSec": 1,
+    "perMeter": 0.1,
+    "correct": { "hyperNotify": 10, "lowNotify": 10 },
+    "errors": { "HY_KEEP_RUNNING": 0, "HY_JUICE": 2, "HY_TIMEOUT": 0,
+                "LO_KEEP_RUNNING": 0, "LO_TIMEOUT": 0 }
+  },
+  "sections": [
+    { "id": "signal", "lengthM": 300 },
+    {
+      "id": "condition", "days": 1,
+      "scenes": [
+        {"id": "schoolyard", "timeOfDay": "morning", "lengthM": 200, "overrides": {}},
+        {"id": "playground", "timeOfDay": "afternoon", "lengthM": 200, "overrides": {"restIntervalMinSec": 8, "restIntervalMaxSec": 12}},
+        {"id": "outing", "timeOfDay": "evening", "lengthM": 200, "overrides": {"foodRowIntervalMinSec": 2.5, "foodRowIntervalMaxSec": 4, "foodRowIds": ["water", "juice", "soda", "chicken", "pizza", "burger"]}},
+        {"id": "home", "timeOfDay": "night", "lengthM": 140, "spawns": false}
+      ]
+    },
+    {
+      "id": "complex",
+      "scenes": [
+        {"id": "schoolyard", "timeOfDay": "morning", "lengthM": 200, "overrides": {"foodRowIntervalMinSec": 2.5, "foodRowIntervalMaxSec": 4}},
+        {"id": "playground", "timeOfDay": "afternoon", "lengthM": 200, "overrides": {"restIntervalMinSec": 8, "restIntervalMaxSec": 12, "foodRowIntervalMinSec": 2.5, "foodRowIntervalMaxSec": 4}},
+        {"id": "outing", "timeOfDay": "evening", "lengthM": 200, "overrides": {"foodRowIntervalMinSec": 2.5, "foodRowIntervalMaxSec": 4, "foodRowIds": ["water", "chicken", "pizza", "burger"]}},
+        {"id": "home", "timeOfDay": "night", "lengthM": 140, "spawns": false}
+      ]
+    }
+  ]
+}
