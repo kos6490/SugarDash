@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SugarDash.Presentation.Runner;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -129,7 +130,9 @@ namespace SugarDash.Presentation
                 if (_stripMaterial == null)
                 {
                     var shader = Shader.Find("Sprites/Default");
-                    _stripMaterial = shader != null ? new Material(shader) : new Material(rend.sharedMaterial);
+                    var fallback = PlaceholderMaterial.Base;
+                    if (fallback == null) fallback = rend.sharedMaterial;
+                    _stripMaterial = shader != null ? new Material(shader) : new Material(fallback);
                 }
                 _stripMaterial.color = stripColor;
                 rend.sharedMaterial = _stripMaterial;

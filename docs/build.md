@@ -24,6 +24,9 @@
 | Internet Access | 강제 안 함 | `ForceInternetPermission: 0`. 네트워크를 쓰지 않으므로 INTERNET 권한을 넣지 않는다 |
 | Default Orientation | Portrait (세로 고정) | 자동 회전 허용 항목은 Auto Rotation일 때만 쓰이므로 무시된다 |
 
+- 코드 스트리핑: `Assets/_Project/link.xml`이 콜라이더 4종(`Box`, `Sphere`, `Capsule`, `Mesh`)을 지우지 않게 붙잡는다. 왜: 기본 도형을 코드로 만들 때(`GameObject.CreatePrimitive`) 콜라이더가 필요한데, 장면에 그 콜라이더가 없으면 빌드에서 지워져 오류가 쌓인다(에뮬레이터에서 확인함).
+- 기본 도형 재질: 코드로 만드는 도형은 `Assets/_Project/Resources/PlaceholderLit.mat`(URP Lit)을 붙인다(`PlaceholderMaterial`). 왜: 빌드에서는 `CreatePrimitive`가 옛 기본 재질을 붙여 URP에서 분홍색으로 보인다(에뮬레이터에서 확인함). 에디터에서는 이 문제가 보이지 않는다.
+
 ## 3. 그래픽
 
 | 항목 | 값 | 비고 |

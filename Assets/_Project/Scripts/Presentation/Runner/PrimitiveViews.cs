@@ -75,7 +75,9 @@ namespace SugarDash.Presentation.Runner
             go.name = name;
             // 충돌은 계산으로 판정하므로 물리 콜라이더는 쓰지 않는다.
             Object.Destroy(go.GetComponent<Collider>());
-            go.GetComponent<Renderer>().material.color = color;
+            var renderer = go.GetComponent<Renderer>();
+            PlaceholderMaterial.Apply(renderer);
+            renderer.material.color = color;
             var t = go.transform;
             t.SetParent(parent, false);
             t.localScale = scale;

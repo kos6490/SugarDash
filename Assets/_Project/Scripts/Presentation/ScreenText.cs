@@ -45,6 +45,8 @@ namespace SugarDash.Presentation
         // 주행 HUD(1형)
         public const string Meter = "측정기";
         public const string GaugeWarning = "혈당 경고!";
+        /// <summary>2형 높음 신호가 시작될 때 잠깐 뜨는 글(docs/notice-evidence.md, general fatigue).</summary>
+        public const string Fatigue = "피곤해요";
 
         /// <summary>2형 몸 신호 말풍선 글자(docs/notice-evidence.md). 신호가 없으면 빈 글자.</summary>
         public static string Signal(NoticeKind? signal)

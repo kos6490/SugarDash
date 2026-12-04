@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SugarDash.Presentation.Runner;
 using UnityEngine;
 
 namespace SugarDash.Presentation
@@ -27,7 +28,9 @@ namespace SugarDash.Presentation
             if (collider != null) Object.Destroy(collider);
 
             var renderer = go.GetComponent<Renderer>();
-            var material = materials?.Get(shape.color, renderer.sharedMaterial);
+            var template = PlaceholderMaterial.Base;
+            if (template == null) template = renderer.sharedMaterial;
+            var material = materials?.Get(shape.color, template);
             if (material != null) renderer.sharedMaterial = material;
             // 배경은 그림자를 받기만 하고 드리우지 않는다(저사양 기기 부담을 줄인다).
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

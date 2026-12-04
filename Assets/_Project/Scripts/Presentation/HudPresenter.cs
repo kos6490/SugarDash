@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SugarDash.App;
 using SugarDash.Domain.Config;
+using SugarDash.Domain.Director;
 using SugarDash.Domain.Events;
 using SugarDash.Domain.Hypo;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace SugarDash.Presentation
     /// <summary>
     /// 표시 혈당바, 게이지 경고, 측정기 버튼. 혈당바는 두 유형 모두 표시 혈당(지연된 값)만 보여 주고,
     /// 표시 혈당에 따라 바 전체(채움) 색이 초록·노랑·빨강 세 가지로 바뀐다(BarColor). 측정기를 누르면 그때의 실제 혈당을 보여 준다.
+    /// 2형은 높음 신호가 시작될 때 게이지 경고 자리에 "피곤해요"를 잠깐 보여 준다.
     /// </summary>
     public sealed class HudPresenter : MonoBehaviour
     {
@@ -35,6 +37,8 @@ namespace SugarDash.Presentation
         [SerializeField] private GameObject statusBadge;
         [Tooltip("측정 결과 글자를 보여 주는 시간(초). 지나면 지운다.")]
         [SerializeField] private float meterTextShowSec = 3f;
+        [Tooltip("2형 높음 신호가 시작될 때 '피곤해요'를 보여 주는 시간(실제 초).")]
+        [SerializeField, Min(0.1f)] private float fatigueShowSec = 2f;
 
         private RunController _run;
         private GameFlowController _flow;
@@ -43,6 +47,9 @@ namespace SugarDash.Presentation
         private GlucoseConfig _rangeConfig;
         // 측정 결과 글자를 지울 시각(Time.time). 보여 주는 글자가 없으면 음수.
         private float _meterTextHideAt = -1;
+        // '피곤해요'를 지울 시각(Time.unscaledTime). 보여 주는 글자가 없으면 음수.
+        private float _fatigueHideAt = -1;
+        private NoticeKind? _lastSignal;
 
         /// <summary>GameBootstrapper가 연결한다. 반환값을 Dispose하면 구독과 버튼 연결을 해제한다.</summary>
         public IDisposable Bind(RunController run, GameFlowController flow, DomainEventBus bus,
@@ -96,6 +103,8 @@ namespace SugarDash.Presentation
             {
                 _shownRunCount = _run.RunCount;
                 ClearMeterText();
+                _fatigueHideAt = -1;
+                _lastSignal = null;
             }
 
             if (_meterTextHideAt >= 0 && Time.time >= _meterTextHideAt) ClearMeterText();
@@ -112,7 +121,16 @@ namespace SugarDash.Presentation
             if (_barFill != null && glucose != null)
                 _barFill.color = BarColor(displayed, glucose.Levels, glucose.Display.BarGreenFrom, barRed, barYellow, barGreen);
             glucoseText.text = $"{displayed:0} mg/dL";
-            warningText.enabled = !type2 && _run.IsGaugeWarningOn;
+            var signal = type2 ? _run.ActiveSignal : null;
+            if (StartsFatigue(_lastSignal, signal)) _fatigueHideAt = Time.unscaledTime + fatigueShowSec;
+            _lastSignal = signal;
+            bool fatigue = _fatigueHideAt >= 0 && Time.unscaledTime < _fatigueHideAt;
+            if (!fatigue) _fatigueHideAt = -1;
+            if (warningText != null)
+            {
+                warningText.text = fatigue ? ScreenText.Fatigue : ScreenText.GaugeWarning;
+                warningText.enabled = fatigue || (!type2 && _run.IsGaugeWarningOn);
+            }
 
             // 2~4단계와 알리기 대기 중에는 패널이 화면을 맡는다.
             var phase = _run.Phase;
@@ -160,6 +178,10 @@ namespace SugarDash.Presentation
             if (glucose < barGreenFrom || glucose > levels.NormalRangeMax) return yellow;
             return green;
         }
+
+        /// <summary>'피곤해요'를 띄울지. 2형 높음 신호가 막 시작된 프레임만 참이다.</summary>
+        public static bool StartsFatigue(NoticeKind? previous, NoticeKind? now) =>
+            now == NoticeKind.High && previous != NoticeKind.High;
 
         /// <summary>튜토리얼 조작 잠금에서 측정기가 허용되는지. 일반 판은 All이라 항상 허용된다.</summary>
         public static bool IsMeterAllowed(TutorialControls allowed) => (allowed & TutorialControls.Meter) != 0;

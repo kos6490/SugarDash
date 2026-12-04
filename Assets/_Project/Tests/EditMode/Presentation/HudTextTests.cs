@@ -15,6 +15,16 @@ namespace SugarDash.Presentation.Tests
         }
 
         [Test]
+        public void Fatigue_StartsOnlyWhenHighSignalBegins()
+        {
+            Assert.IsTrue(HudPresenter.StartsFatigue(null, SugarDash.Domain.Director.NoticeKind.High));
+            Assert.IsTrue(HudPresenter.StartsFatigue(SugarDash.Domain.Director.NoticeKind.Low, SugarDash.Domain.Director.NoticeKind.High));
+            Assert.IsFalse(HudPresenter.StartsFatigue(SugarDash.Domain.Director.NoticeKind.High, SugarDash.Domain.Director.NoticeKind.High));
+            Assert.IsFalse(HudPresenter.StartsFatigue(null, SugarDash.Domain.Director.NoticeKind.Low));
+            Assert.IsFalse(HudPresenter.StartsFatigue(SugarDash.Domain.Director.NoticeKind.High, null));
+        }
+
+        [Test]
         public void Score_ShowsNumber()
         {
             Assert.That(HudText.Score(1234), Does.Contain("1234"));
