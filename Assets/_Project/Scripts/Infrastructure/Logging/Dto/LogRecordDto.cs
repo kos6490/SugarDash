@@ -22,6 +22,8 @@ namespace SugarDash.Infrastructure.Logging.Dto
         public double? T { get; set; }
 
         public bool? IsRecurrence { get; set; }
+        /// <summary>HypoEventTriggered: 빈 간식 가방(1형 3구간). 예전 기록에는 없다(false로 읽는다).</summary>
+        public bool? EmptyBag { get; set; }
         public double? Actual { get; set; }
         public double? Displayed { get; set; }
         public double? Measured { get; set; }
@@ -49,5 +51,23 @@ namespace SugarDash.Infrastructure.Logging.Dto
         public double? DistanceM { get; set; }
 
         public string Section { get; set; }
+
+        /// <summary>SceneEntered 전용. 장면 id, "morning|afternoon|evening|night", 하루 번호.</summary>
+        public string Scene { get; set; }
+        public string TimeOfDay { get; set; }
+        public int? DayIndex { get; set; }
+
+        /// <summary>RunStarted 전용. "type1" 또는 "type2".</summary>
+        public string TrackType { get; set; }
+        /// <summary>NoticeStarted 전용. "high" 또는 "low".</summary>
+        public string Kind { get; set; }
+        public string FoodId { get; set; }
+
+        /// <summary>HabitCheck, MeterPressed(습관 순간에 누른 측정만). "preExercise" 또는 "bedtime".</summary>
+        public string Moment { get; set; }
+        /// <summary>HabitCheck 전용. "checked", "missed", "skipped".</summary>
+        public string Outcome { get; set; }
+        /// <summary>HabitCheck 전용. checked일 때만 있다.</summary>
+        public double? ReactionSec { get; set; }
     }
 }

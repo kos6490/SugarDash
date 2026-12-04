@@ -39,11 +39,14 @@ namespace SugarDash.Domain.Tests
         public double BaseDecayPerSec = 0;
         public double RunDecayPerSec = 0;
         public double NormalRangeMin = 80;
+        /// <summary>비워 두면 HyperThreshold와 같게 둔다.</summary>
+        public double? NormalRangeMax;
 
         public double CooldownSec = 10;
 
         public double DelaySec = 3;
         public double WarningThreshold = 80;
+        public double BarGreenFrom = 90;
 
         public double SuddenDropChancePerSec = 0;
         public double SuddenDropAmount = 30;
@@ -65,6 +68,8 @@ namespace SugarDash.Domain.Tests
 
         public double HyperNotifyTimeLimitSec = 5;
 
+        public double HabitCheckWindowSec = 5;
+
         public double TrackSnackServings = 0.5;
         public double TrackSnackIntervalMinSec = 8;
         public double TrackSnackIntervalMaxSec = 8;
@@ -80,6 +85,20 @@ namespace SugarDash.Domain.Tests
         /// <summary>ErrorWeight 기본값 위에 덮어쓰는 오류별 가중치.</summary>
         public Dictionary<HypoErrorCode, double> ErrorWeightOverrides = new Dictionary<HypoErrorCode, double>();
 
+        // 2형 설정(BuildType2). 나머지 공유 값은 위 필드를 쓴다.
+        public double HighHoldSec = 2;
+        public double LowHoldSec = 2;
+        /// <summary>2형 표시 지연. 불변식(지연 ≥ 유지 시간)에 맞춰 유지 시간과 같게 둔다.</summary>
+        public double Type2DisplayDelaySec = 2;
+        public double NoticeSec = 1;
+        public double TellTimeLimitSec = 5;
+        public string JuiceChoiceFoodId = "juice";
+        public double FoodRowIntervalMinSec = 4;
+        public double FoodRowIntervalMaxSec = 4;
+        public double RestIntervalMinSec = 10;
+        public double RestIntervalMaxSec = 10;
+        public double RestDurationSec = 3;
+
         public List<SectionConfig> Sections = new List<SectionConfig> { new SectionConfig("signal", null) };
 
         public List<Snack> Snacks = new List<Snack>
@@ -90,12 +109,25 @@ namespace SugarDash.Domain.Tests
 
         public Snack SnackById(string id) => Snacks.First(s => s.Id == id);
 
+        /// <summary>구간을 signal(signalLengthM) → condition(장면 목록)으로 바꾼다.</summary>
+        public ConfigBuilder WithScenes(params SceneConfig[] scenes) => WithScenes(10, scenes);
+
+        public ConfigBuilder WithScenes(double signalLengthM, params SceneConfig[] scenes)
+        {
+            Sections = new List<SectionConfig>
+            {
+                new SectionConfig("signal", signalLengthM),
+                new SectionConfig("condition", null, scenes.ToList()),
+            };
+            return this;
+        }
+
         public GlucoseConfig BuildGlucose() => new GlucoseConfig(
             new TimeConfig(TimeScale, RecheckIntervalRealMin, RecheckIntervalSource, FastForwardTickSimSec),
             new GlucoseLevelConfig(Initial, Min, Max, HypoThreshold, HypoReleaseMargin, HyperThreshold,
-                HyperReleaseMargin, BaseDecayPerSec, RunDecayPerSec, NormalRangeMin),
+                HyperReleaseMargin, BaseDecayPerSec, RunDecayPerSec, NormalRangeMin, NormalRangeMax ?? HyperThreshold),
             new RecurrenceConfig(CooldownSec),
-            new DisplayConfig(DelaySec, WarningThreshold),
+            new DisplayConfig(DelaySec, WarningThreshold, BarGreenFrom),
             new SuddenDropConfig(SuddenDropChancePerSec, SuddenDropAmount, SuddenDropDurationSec),
             Snacks.Select(s => new SnackConfig(s.Id, s.Kind, s.TotalRise, s.OnsetSec, s.AbsorbSec, s.Source))
                 .ToList());
@@ -108,7 +140,23 @@ namespace SugarDash.Domain.Tests
             new EliminationConfig(GlucoseLow, GlucoseHigh),
             new SymptomConfig(ShakeStartGlucose),
             BuildScore(),
-            Sections.ToList());
+            Sections.ToList(),
+            type1: new Type1Config(HabitCheckWindowSec));
+
+        /// <summary>2형 설정. 음식은 기존 Snacks 목록을 그대로 쓴다.</summary>
+        public GameConfig BuildType2() => GameConfig.ForType2(ConfigVersion, Unit, TimeScale,
+            new GlucoseLevelConfig(Initial, Min, Max, HypoThreshold, HypoReleaseMargin, HyperThreshold,
+                HyperReleaseMargin, BaseDecayPerSec, RunDecayPerSec, NormalRangeMin, NormalRangeMax ?? HyperThreshold),
+            Snacks.Select(s => new SnackConfig(s.Id, s.Kind, s.TotalRise, s.OnsetSec, s.AbsorbSec, s.Source))
+                .ToList(),
+            new Type2Config(HighHoldSec, LowHoldSec, NoticeSec, TellTimeLimitSec, GuardianPromptTimeLimitSec,
+                AnswerFeedbackSec, ResumeCountdownSec, GraceSec, GuardianSnackId, JuiceChoiceFoodId,
+                FoodRowIntervalMinSec, FoodRowIntervalMaxSec, RestIntervalMinSec, RestIntervalMaxSec,
+                RestDurationSec),
+            new EliminationConfig(GlucoseLow, GlucoseHigh),
+            BuildScore(),
+            Sections.ToList(),
+            Type2DisplayDelaySec, BarGreenFrom);
 
         private ScoreConfig BuildScore()
         {

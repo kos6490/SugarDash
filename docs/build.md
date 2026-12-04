@@ -24,6 +24,9 @@
 | Internet Access | 강제 안 함 | `ForceInternetPermission: 0`. 네트워크를 쓰지 않으므로 INTERNET 권한을 넣지 않는다 |
 | Default Orientation | Portrait (세로 고정) | 자동 회전 허용 항목은 Auto Rotation일 때만 쓰이므로 무시된다 |
 
+- 코드 스트리핑: `Assets/_Project/link.xml`이 콜라이더 4종(`Box`, `Sphere`, `Capsule`, `Mesh`)을 지우지 않게 붙잡는다. 왜: 기본 도형을 코드로 만들 때(`GameObject.CreatePrimitive`) 콜라이더가 필요한데, 장면에 그 콜라이더가 없으면 빌드에서 지워져 오류가 쌓인다(에뮬레이터에서 확인함).
+- 기본 도형 재질: 코드로 만드는 도형은 `Assets/_Project/Resources/PlaceholderLit.mat`(URP Lit)을 붙인다(`PlaceholderMaterial`). 왜: 빌드에서는 `CreatePrimitive`가 옛 기본 재질을 붙여 URP에서 분홍색으로 보인다(에뮬레이터에서 확인함). 에디터에서는 이 문제가 보이지 않는다.
+
 ## 3. 그래픽
 
 | 항목 | 값 | 비고 |
@@ -36,7 +39,11 @@
 
 | 순서 | 씬 |
 | --- | --- |
-| 0 | `Assets/Scenes/SampleScene.unity` |
+| 0 | `Assets/Scenes/Game.unity` |
+
+- `Game`은 예전 `DevRun` 씬이다. 개발용 씬을 따로 두지 않고 이 씬 하나로 개발과 빌드를 같이 한다. 왜: 씬이 둘이면 고칠 때마다 두 번 고쳐야 하고 내용이 어긋난다.
+- 수치는 저절로 나뉜다. 에디터에서 Play하면 개발용 임시 설정(`Config/Dev/`)을, APK에서는 정식 설정(`game-config.json`, `game-config.type2.json`, `level-config.json`)을 쓴다(`Bootstrapper`의 `Use Dev Config In Editor`는 에디터에서만 쓰인다).
+- `level-config.json` 값이 비어 있으면 APK에서 레벨·경험치 기능이 꺼진다.
 
 ## 5. 서명 키스토어
 
@@ -68,6 +75,17 @@
 5. 7절 빌드 기록 표에 한 줄을 더해 커밋한다.
 6. Unity를 닫고 `git status`를 본다. `ProjectSettings/ProjectSettings.asset`이 바뀌어 있으면(키스토어 경로) `git restore ProjectSettings/ProjectSettings.asset`으로 되돌린다. 왜: 경로가 커밋되면 다른 사람 컴퓨터에는 그 파일이 없어 빌드 설정이 깨지고, 내 폴더 경로가 공개된다.
 
+### 5.3 시험용 APK 빌드하기 (키스토어 없이)
+
+내 기기나 에뮬레이터에서 해 볼 때만 쓴다. 다른 사람에게 나눠 주지 않는다.
+
+1. `File > Build Profiles`에서 `Android`를 고르고, 처음이면 `Switch Platform`을 누른다(몇 분 걸린다).
+2. `Publishing Settings`의 `Custom Keystore`는 끈 채로 둔다. Unity가 시험용 키로 서명한다.
+3. `Build`를 누르고 저장소 밖 폴더에 `SugarDash-<버전>-<빌드 번호>-test.apk`로 저장한다.
+4. 버전을 올리지 않고 7절 빌드 기록에도 적지 않는다.
+
+- 시험용 키로 설치한 앱 위에는 정식 키로 만든 APK가 덮어 설치되지 않는다. 그때는 앱을 지우고 새로 설치한다(기기의 기록·최고 점수도 지워진다).
+
 ## 6. 버전
 
 | 값 | 어디 | 규칙 |
@@ -94,4 +112,4 @@
 
 - 쓰지 않는 패키지 `visualscripting`, `multiplayer.center`, `collab-proxy`, `ai.navigation`, `timeline`을 뺐다. 다시 필요하면 버전을 정해 단독 PR로 넣는다.
 - `Assets/TutorialInfo/`와 `Assets/Readme.asset`(Unity 시작 템플릿 안내)을 지웠다. README 2-6 설치 확인은 `GameBootstrapper.cs`로 바꿨다.
-- `Assets/Scenes/SampleScene.unity`는 지금 유일한 빌드 씬이라 남겨 둔다. 정식 게임 씬을 만들 때 정리한다.
+- `Assets/Scenes/SampleScene.unity`는 정식 게임 씬(`Game`)을 만들 때 지웠다.

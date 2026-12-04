@@ -22,10 +22,13 @@ namespace SugarDash.Domain.Hypo
         private const string ChoiceHelp = "help";
         private const string ChoiceRecheck = "recheck";
         private const string ChoiceRunAgain = "run_again";
+        private const string ChoiceJuice = "juice";
 
         private readonly GameConfig _config;
         private readonly HypoConfig _hypo;
         private readonly Dictionary<string, SnackConfig> _snacks;
+        private enum EventKind { Hypo, Hyper, Low }
+
         private readonly GlucoseModel _model;
         private readonly EventDirector _director;
         private readonly DomainEventBus _bus;
@@ -34,7 +37,7 @@ namespace SugarDash.Domain.Hypo
         private double _phaseStart;
         private double _deadline;
         private bool _anyError;
-        private bool _isHyper;
+        private EventKind _kind;
 
         // 알리기 대기 중 상태
         private HypoStep _promptStep;
@@ -59,6 +62,20 @@ namespace SugarDash.Domain.Hypo
         public int EventId { get; private set; }
         /// <summary>3단계에서 양을 고를 간식. 2단계에서 아동이 고른 간식, 고르지 못했으면 어른이 건넨 빠른 당.</summary>
         public string DoseSnackId { get; private set; }
+        /// <summary>지금(또는 방금 끝난) 저혈당 이벤트가 빈 간식 가방인지. 다음 이벤트가 시작될 때까지 남는다(재개 안내 문구용).</summary>
+        public bool IsEmptyBag { get; private set; }
+
+        /// <summary>
+        /// 연습 모드(튜토리얼). 오답은 부작용 없이 같은 단계를 다시 열고, 1~4단계·고혈당/저혈당 알리기에 시간 초과가 없다.
+        /// 재개 카운트다운과 유예 마감은 그대로 본다.
+        /// </summary>
+        public bool IsPractice { get; private set; }
+        /// <summary>연습 모드에서 오답으로 같은 단계를 다시 연 횟수.</summary>
+        public int PracticeRetryCount { get; private set; }
+        // 마지막 연습 오답의 DecisionTime. 결과 문구 창이 없는 알리기 단계에서 같은 순간의 두 번째 오답(두 번 누름)을 거른다.
+        private double _lastPracticeRetryAt = double.NaN;
+
+        public void SetPractice(bool on) => IsPractice = on;
 
         /// <summary>true면 RunController가 worldDt를 0으로 둔다.</summary>
         public bool IsWorldFrozen
@@ -79,6 +96,9 @@ namespace SugarDash.Domain.Hypo
 
         public bool IsInGrace => Phase == HypoPhase.Grace;
 
+        /// <summary>탈락한 방식. 탈락하지 않았으면 null.</summary>
+        public EliminationCause? EliminatedBy { get; private set; }
+
         /// <summary>
         /// 대처 중 선택(또는 시간 초과) 뒤 결과 문구 창이 열려 있다. 이 동안 선택 명령은 무시하고,
         /// 지금 단계의 판단 시간과 마감은 창이 끝난 뒤부터 잰다. 1단계·고혈당 알리기는 발동 직후라 창이 없다.
@@ -90,6 +110,33 @@ namespace SugarDash.Domain.Hypo
             Phase == HypoPhase.ResumeCountdown && !IsShowingAnswerFeedback
                 ? Math.Max(0, _deadline - _model.DecisionTime)
                 : 0;
+
+        /// <summary>
+        /// 선택 패널 단계(2~4단계, 알리기 대기, 고혈당·저혈당 알리기)의 제한 시간 중 남은 비율(1 → 0). 화면의 남은 시간 막대에만 쓴다.
+        /// 그 단계가 아니거나, 결과 문구 창이 열려 있거나, 연습 모드(시간 초과 없음)면 null.
+        /// </summary>
+        public double? DecisionTimeLeftFraction
+        {
+            get
+            {
+                if (IsPractice || IsShowingAnswerFeedback) return null;
+                switch (Phase)
+                {
+                    case HypoPhase.Respond:
+                    case HypoPhase.Dose:
+                    case HypoPhase.Remeasure:
+                    case HypoPhase.Notify:
+                    case HypoPhase.GuardianPrompt:
+                    case HypoPhase.HyperNotify:
+                    case HypoPhase.LowNotify:
+                        double span = _deadline - _phaseStart;
+                        if (span <= 0) return 0;
+                        return Math.Max(0, Math.Min(1, (_deadline - _model.DecisionTime) / span));
+                    default:
+                        return null;
+                }
+            }
+        }
 
         /// <summary>결과 문구 창이 붙는 대처 중 단계(1단계·고혈당 알리기·유예 제외).</summary>
         private bool IsCoping
@@ -118,8 +165,9 @@ namespace SugarDash.Domain.Hypo
 
             EventId = e.EventId;
             DoseSnackId = null;
+            IsEmptyBag = e.EmptyBag;
             _anyError = false;
-            _isHyper = false;
+            _kind = EventKind.Hypo;
             EnterNow(HypoPhase.Recognize, _hypo.Step1TimeLimitSec);
         }
 
@@ -131,9 +179,24 @@ namespace SugarDash.Domain.Hypo
 
             EventId = e.EventId;
             DoseSnackId = null;
+            IsEmptyBag = false;
             _anyError = false;
-            _isHyper = true;
+            _kind = EventKind.Hyper;
             EnterNow(HypoPhase.HyperNotify, _config.Hyper.NotifyTimeLimitSec);
+        }
+
+        /// <summary>2형 저혈당 tell을 시작한다. 세계를 멈추고 "어른에게 알리기"를 기다린다.</summary>
+        public void BeginLow(LowEventTriggered e)
+        {
+            if (e == null) throw new ArgumentNullException(nameof(e));
+            if (Phase != HypoPhase.Idle) throw new InvalidOperationException($"이미 진행 중이다 ({Phase})");
+
+            EventId = e.EventId;
+            DoseSnackId = null;
+            IsEmptyBag = false;
+            _anyError = false;
+            _kind = EventKind.Low;
+            EnterNow(HypoPhase.LowNotify, _config.Hyper.NotifyTimeLimitSec);
         }
 
         /// <summary>
@@ -146,6 +209,7 @@ namespace SugarDash.Domain.Hypo
         {
             if (Phase == HypoPhase.Eliminated) return;
             if (Phase == HypoPhase.Idle) return;
+            if (IsPractice && IsPracticeTimedPhase(Phase)) return;
             double now = Phase == HypoPhase.Grace ? _model.SimTime : _model.DecisionTime;
             if (now < _deadline) return;
 
@@ -173,6 +237,9 @@ namespace SugarDash.Domain.Hypo
                     break;
                 case HypoPhase.HyperNotify:
                     Timeout(HypoStep.HyperNotify, HypoErrorCode.HyTimeout, Resolve);
+                    break;
+                case HypoPhase.LowNotify:
+                    Timeout(HypoStep.LowNotify, HypoErrorCode.LoTimeout, GuardianSnackAndResolve);
                     break;
                 case HypoPhase.GuardianPrompt:
                     // 혈당이 안전 범위 밖이어도 알리기 대기 시간 초과로 기록한다.
@@ -205,7 +272,10 @@ namespace SugarDash.Domain.Hypo
             switch (Phase)
             {
                 case HypoPhase.Idle:
-                    PublishMeter(0, false);
+                    // 습관 순간의 측정은 불필요 측정으로 세지 않는다.
+                    var habit = _director.ActiveHabitMoment;
+                    PublishMeter(0, false, habit);
+                    _director.CompleteHabitCheck();
                     break;
                 case HypoPhase.Grace:
                     PublishMeter(0, true);
@@ -226,6 +296,8 @@ namespace SugarDash.Domain.Hypo
             if (snackId == null || !_snacks.TryGetValue(snackId, out var snack))
                 throw new ArgumentException($"설정에 없는 간식이다: {snackId}", nameof(snackId));
 
+            if (IsPractice && snack.Kind != SnackKind.Fast) return PracticeRetry(HypoStep.Respond, snackId);
+
             DoseSnackId = snackId;
             if (snack.Kind == SnackKind.Fast)
             {
@@ -239,13 +311,35 @@ namespace SugarDash.Domain.Hypo
             return true;
         }
 
-        /// <summary>"계속 달리기". 2단계에서는 RS_KEEP_RUNNING, 고혈당 알리기에서는 HY_KEEP_RUNNING 오류다.</summary>
+        /// <summary>"계속 달리기". 2단계에서는 RS_KEEP_RUNNING, 고혈당 알리기에서는 HY_KEEP_RUNNING, 2형 저혈당 tell에서는 LO_KEEP_RUNNING 오류다.</summary>
         public bool ChooseKeepRunning()
         {
             if (IsShowingAnswerFeedback) return false;
+            if (Phase == HypoPhase.LowNotify)
+            {
+                if (IsPractice) return PracticeRetry(HypoStep.LowNotify, ChoiceKeepRunning);
+                Error(HypoStep.LowNotify, ChoiceKeepRunning, HypoErrorCode.LoKeepRunning, GuardianSnackAndResolve);
+                return true;
+            }
             if (Phase != HypoPhase.HyperNotify) return ChooseNoSnack(ChoiceKeepRunning, HypoErrorCode.RsKeepRunning);
+            if (IsPractice) return PracticeRetry(HypoStep.HyperNotify, ChoiceKeepRunning);
 
             Error(HypoStep.HyperNotify, ChoiceKeepRunning, HypoErrorCode.HyKeepRunning, Resolve);
+            return true;
+        }
+
+        /// <summary>
+        /// 2형 고혈당 tell의 "주스 마시기". 주스 1인분이 혈당에 반영되고 HY_JUICE 오류다. 1형이나 다른 단계에서는 무시한다.
+        /// </summary>
+        public bool ChooseJuice()
+        {
+            if (_config.TrackType != TrackType.Type2 || Phase != HypoPhase.HyperNotify || IsShowingAnswerFeedback)
+                return false;
+            if (IsPractice) return PracticeRetry(HypoStep.HyperNotify, ChoiceJuice);
+
+            DoseSnackId = _config.Type2.JuiceChoiceFoodId;
+            ApplyDose(1, true);
+            Error(HypoStep.HyperNotify, ChoiceJuice, HypoErrorCode.HyJuice, Resolve);
             return true;
         }
 
@@ -262,6 +356,10 @@ namespace SugarDash.Domain.Hypo
                 Correct(HypoStep.Dose, choiceId);
                 ApplyDose(servings, true);
                 EnterRemeasure();
+            }
+            else if (IsPractice)
+            {
+                return PracticeRetry(HypoStep.Dose, choiceId);
             }
             else
             {
@@ -299,9 +397,11 @@ namespace SugarDash.Domain.Hypo
             switch (Phase)
             {
                 case HypoPhase.Remeasure:
+                    if (IsPractice) return PracticeRetry(HypoStep.Remeasure, ChoiceRunAgain);
                     Error(HypoStep.Remeasure, ChoiceRunAgain, HypoErrorCode.RcNoRecheck, RemeasureAndNotify);
                     return true;
                 case HypoPhase.Notify:
+                    if (IsPractice) return PracticeRetry(HypoStep.Notify, ChoiceRunAgain);
                     Error(HypoStep.Notify, ChoiceRunAgain, HypoErrorCode.RcNoNotify, Resolve);
                     return true;
                 case HypoPhase.GuardianPrompt:
@@ -331,10 +431,19 @@ namespace SugarDash.Domain.Hypo
                     afterNotify();
                     return true;
                 case HypoPhase.Respond:
+                    if (IsPractice) return PracticeRetry(HypoStep.Respond, ChoiceHelp);
                     DoseSnackId = _hypo.GuardianSnackId;
+                    // 빈 간식 가방이면 빠른 당이 없으므로 어른에게 알리는 것이 정답이다. 어른이 빠른 당을 건넨다.
+                    if (IsEmptyBag)
+                    {
+                        Correct(HypoStep.Respond, ChoiceHelp);
+                        EnterDose();
+                        return true;
+                    }
                     HelpInstead(HypoStep.Respond, HypoErrorCode.HelpInstead, EnterDose);
                     return true;
                 case HypoPhase.Dose:
+                    if (IsPractice) return PracticeRetry(HypoStep.Dose, ChoiceHelp);
                     HelpInstead(HypoStep.Dose, HypoErrorCode.HelpInstead, () =>
                     {
                         ApplyDose(_hypo.Doses.Proper, false);
@@ -342,6 +451,7 @@ namespace SugarDash.Domain.Hypo
                     });
                     return true;
                 case HypoPhase.Remeasure:
+                    if (IsPractice) return PracticeRetry(HypoStep.Remeasure, ChoiceHelp);
                     HelpInstead(HypoStep.Remeasure, HypoErrorCode.RcNoRecheck, RemeasureAndNotify);
                     return true;
                 case HypoPhase.Notify:
@@ -352,6 +462,10 @@ namespace SugarDash.Domain.Hypo
                     Correct(HypoStep.HyperNotify, ChoiceHelp);
                     Resolve();
                     return true;
+                case HypoPhase.LowNotify:
+                    Correct(HypoStep.LowNotify, ChoiceHelp);
+                    GuardianSnackAndResolve();
+                    return true;
                 default:
                     return false;
             }
@@ -360,10 +474,61 @@ namespace SugarDash.Domain.Hypo
         private bool ChooseNoSnack(string choiceId, HypoErrorCode code)
         {
             if (Phase != HypoPhase.Respond || IsShowingAnswerFeedback) return false;
+            if (IsPractice) return PracticeRetry(HypoStep.Respond, choiceId);
 
             DoseSnackId = _hypo.GuardianSnackId;
             Error(HypoStep.Respond, choiceId, code, EnterDose);
             return true;
+        }
+
+        /// <summary>연습 모드 시간 초과 없음 대상: 1~4단계, 고혈당 알리기, 2형 저혈당 알리기.</summary>
+        private static bool IsPracticeTimedPhase(HypoPhase phase)
+        {
+            switch (phase)
+            {
+                case HypoPhase.Recognize:
+                case HypoPhase.Respond:
+                case HypoPhase.Dose:
+                case HypoPhase.Remeasure:
+                case HypoPhase.Notify:
+                case HypoPhase.HyperNotify:
+                case HypoPhase.LowNotify:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 연습 모드 오답: 기록·혈당·알리기 대기 없이 같은 단계를 다시 연다(결과 문구 창이 먼저 열린다).
+        /// 오답 처리의 부작용(DoseSnackId, ApplyDose, StepAnswered, _anyError 등)보다 먼저 호출해야 한다.
+        /// </summary>
+        private bool PracticeRetry(HypoStep step, string choiceId)
+        {
+            // 고혈당·저혈당 알리기는 결과 문구 창이 없어 같은 프레임의 두 번째 누름도 받아진다. 시간이 흐르지 않았으면 무시한다.
+            if ((Phase == HypoPhase.HyperNotify || Phase == HypoPhase.LowNotify) &&
+                _model.DecisionTime == _lastPracticeRetryAt)
+                return false;
+
+            _lastPracticeRetryAt = _model.DecisionTime;
+            PracticeRetryCount++;
+            Publish(new PracticeRetried(EventId, step, choiceId, _model.SimTime, _model.DecisionTime));
+            Enter(Phase, PhaseLimit(Phase));
+            return true;
+        }
+
+        private double PhaseLimit(HypoPhase phase)
+        {
+            switch (phase)
+            {
+                case HypoPhase.Respond: return _hypo.Step2TimeLimitSec;
+                case HypoPhase.Dose: return _hypo.Step3TimeLimitSec;
+                case HypoPhase.Remeasure:
+                case HypoPhase.Notify: return _hypo.Step4TimeLimitSec;
+                case HypoPhase.HyperNotify:
+                case HypoPhase.LowNotify: return _config.Hyper.NotifyTimeLimitSec;
+                default: return _hypo.Step1TimeLimitSec;
+            }
         }
 
         private void EnterRespond() => Enter(HypoPhase.Respond, _hypo.Step2TimeLimitSec);
@@ -382,6 +547,8 @@ namespace SugarDash.Domain.Hypo
         /// <summary>
         /// 재측정 간격만큼 혈당 시간만 진행한다. 표시 혈당 지연 버퍼가 채워지도록 작은 간격으로 나눠 Tick한다.
         /// 세계와 판단 시계는 멈춰 있다(실제로 기다리지 않음).
+        /// EventDirector.Evaluate를 부르지 않으므로 게이지 경고 상태는 다음 프레임의 Evaluate에서 따라잡는다.
+        /// 대처 중이라 그 사이 발동 판정은 없고, 한 프레임 늦는 것 말고는 동작 차이가 없다.
         /// </summary>
         private void FastForwardRecheckInterval()
         {
@@ -401,17 +568,30 @@ namespace SugarDash.Domain.Hypo
                 _model.DecisionTime));
         }
 
+        /// <summary>2형 저혈당 tell을 마치며 어른이 빠른 당을 건넨다.</summary>
+        private void GuardianSnackAndResolve()
+        {
+            DoseSnackId = _hypo.GuardianSnackId;
+            ApplyDose(1, false);
+            Resolve();
+        }
+
         private void Resolve()
         {
-            if (_isHyper)
+            switch (_kind)
             {
-                Publish(new HyperResolved(EventId, !_anyError, _model.SimTime, _model.DecisionTime));
-                _director.NotifyHyperEventEnded();
-            }
-            else
-            {
-                Publish(new HypoResolved(EventId, !_anyError, _model.SimTime, _model.DecisionTime));
-                _director.NotifyHypoEventEnded();
+                case EventKind.Hyper:
+                    Publish(new HyperResolved(EventId, !_anyError, _model.SimTime, _model.DecisionTime));
+                    _director.NotifyHyperEventEnded();
+                    break;
+                case EventKind.Low:
+                    Publish(new LowResolved(EventId, !_anyError, _model.SimTime, _model.DecisionTime));
+                    _director.NotifyLowEventEnded();
+                    break;
+                default:
+                    Publish(new HypoResolved(EventId, !_anyError, _model.SimTime, _model.DecisionTime));
+                    _director.NotifyHypoEventEnded();
+                    break;
             }
             Enter(HypoPhase.ResumeCountdown, _hypo.ResumeCountdownSec);
         }
@@ -499,6 +679,7 @@ namespace SugarDash.Domain.Hypo
             Publish(new RunEliminated(EventId, step, reason, cause, _distanceM(), _model.SimTime,
                 _model.DecisionTime));
             _afterNotify = null;
+            EliminatedBy = cause;
             Phase = HypoPhase.Eliminated;
         }
 
@@ -518,11 +699,12 @@ namespace SugarDash.Domain.Hypo
                 decisionSec, measuredBeforeWarning, _model.SimTime, _model.DecisionTime));
         }
 
-        private void PublishMeter(int eventId, bool inGrace)
+        private void PublishMeter(int eventId, bool inGrace, HabitMoment? habit = null)
         {
             double actual = _model.Actual;
-            bool unnecessary = actual >= _config.Glucose.Levels.HypoThreshold;
-            Publish(new MeterPressed(eventId, actual, unnecessary, inGrace, _model.SimTime, _model.DecisionTime));
+            bool unnecessary = habit == null && actual >= _config.Glucose.Levels.HypoThreshold;
+            Publish(new MeterPressed(eventId, actual, unnecessary, inGrace, _model.SimTime, _model.DecisionTime,
+                habit));
         }
 
         private void Publish<T>(T domainEvent) => _bus.Publish(domainEvent);

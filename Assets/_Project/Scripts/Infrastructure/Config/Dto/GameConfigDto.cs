@@ -11,6 +11,8 @@ namespace SugarDash.Infrastructure.Config.Dto
     public sealed class GameConfigDto
     {
         public string ConfigVersion { get; set; }
+        /// <summary>Load가 먼저 읽어 분기한다. 1형 경로에서는 값을 쓰지 않는다.</summary>
+        public string TrackType { get; set; }
         public string Unit { get; set; }
         public TimeDto Time { get; set; }
         public GlucoseDto Glucose { get; set; }
@@ -18,6 +20,7 @@ namespace SugarDash.Infrastructure.Config.Dto
         public DisplayDto Display { get; set; }
         public HypoDto Hypo { get; set; }
         public HyperDto Hyper { get; set; }
+        public Type1Dto Type1 { get; set; }
         public SuddenDropDto SuddenDrop { get; set; }
         public List<SnackDto> Snacks { get; set; }
         public RunnerDto Runner { get; set; }
@@ -49,6 +52,13 @@ namespace SugarDash.Infrastructure.Config.Dto
         public double? BaseDecayPerSec { get; set; }
         public double? RunDecayPerSec { get; set; }
         public double? NormalRangeMin { get; set; }
+        public double? NormalRangeMax { get; set; }
+    }
+
+    [Preserve]
+    public sealed class Type1Dto
+    {
+        public double? HabitCheckWindowSec { get; set; }
     }
 
     [Preserve]
@@ -62,6 +72,7 @@ namespace SugarDash.Infrastructure.Config.Dto
     {
         public double? DelaySec { get; set; }
         public double? WarningThreshold { get; set; }
+        public double? BarGreenFrom { get; set; }
     }
 
     [Preserve]
@@ -177,5 +188,40 @@ namespace SugarDash.Infrastructure.Config.Dto
     {
         public string Id { get; set; }
         public double? LengthM { get; set; }
+        public List<SceneDto> Scenes { get; set; }
+        /// <summary>장면 구간이 하루를 도는 횟수. 마지막 구간이면 없다.</summary>
+        public int? Days { get; set; }
+    }
+
+    [Preserve]
+    public sealed class SceneDto
+    {
+        public string Id { get; set; }
+        public string TimeOfDay { get; set; }
+        public double? LengthM { get; set; }
+        public bool? Spawns { get; set; }
+        /// <summary>"preExercise" 또는 "bedtime". 1형만. 없으면 습관 순간이 없다.</summary>
+        public string HabitCheck { get; set; }
+        public SceneOverridesDto Overrides { get; set; }
+    }
+
+    /// <summary>
+    /// 적지 않은 키는 덮어쓰지 않는다. 적고 값을 null로 둔 키는 빈 값(PLACEHOLDER)으로 보고 ConfigProvider가 로드를 실패시킨다.
+    /// 유형에 맞지 않는 키는 GameConfigValidator가 잡는다.
+    /// </summary>
+    [Preserve]
+    public sealed class SceneOverridesDto
+    {
+        public double? RunDecayPerSec { get; set; }
+        public double? SuddenDropChancePerSec { get; set; }
+        public List<string> TrackSnackIds { get; set; }
+        public double? TrackSnackIntervalMinSec { get; set; }
+        public double? TrackSnackIntervalMaxSec { get; set; }
+        public double? FoodRowIntervalMinSec { get; set; }
+        public double? FoodRowIntervalMaxSec { get; set; }
+        public double? RestIntervalMinSec { get; set; }
+        public double? RestIntervalMaxSec { get; set; }
+        public List<string> FoodRowIds { get; set; }
+        public double? EmptyBagChance { get; set; }
     }
 }

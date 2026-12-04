@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using SugarDash.Domain.Config;
 using SugarDash.Domain.Events;
 using SugarDash.Domain.Hypo;
 using SugarDash.Domain.Ports;
@@ -52,6 +53,7 @@ namespace SugarDash.Infrastructure.Logging
             DateTime? startedAt = null;
             DateTime? endedAt = null;
             int skipped = 0;
+            TrackType trackType = TrackType.Type1;
 
             foreach (string line in File.ReadAllLines(path))
             {
@@ -81,6 +83,7 @@ namespace SugarDash.Infrastructure.Logging
                     {
                         case "RunStarted":
                             startedAt = ParseTime(record.AtUtc);
+                            trackType = LogCodes.ParseTrackType(record.TrackType);
                             break;
                         case "RunEnded":
                             endedAt = ParseTime(record.AtUtc);
@@ -98,7 +101,7 @@ namespace SugarDash.Infrastructure.Logging
                 }
             }
 
-            return new RunRecord(runId, configVersion, startedAt, endedAt, events, skipped);
+            return new RunRecord(runId, configVersion, startedAt, endedAt, events, skipped, trackType);
         }
 
         /// <summary>모르는 type이면 null. 필요한 필드가 비어 있으면 FormatException.</summary>
@@ -108,7 +111,7 @@ namespace SugarDash.Infrastructure.Logging
             {
                 case "HypoEventTriggered":
                     return new HypoEventTriggered(Req(r.EventId), Req(r.IsRecurrence), Req(r.SimT), Req(r.T),
-                        Req(r.Actual));
+                        Req(r.Actual), r.EmptyBag ?? false);
                 case "HyperEventTriggered":
                     return new HyperEventTriggered(Req(r.EventId), Req(r.SimT), Req(r.T), Req(r.Actual));
                 case "SuddenDropStarted":
@@ -117,7 +120,8 @@ namespace SugarDash.Infrastructure.Logging
                     return new GaugeWarningRaised(Req(r.SimT), Req(r.T), Req(r.Displayed));
                 case "MeterPressed":
                     return new MeterPressed(Req(r.EventId), Req(r.Measured), Req(r.Unnecessary), Req(r.InGrace),
-                        Req(r.SimT), Req(r.T));
+                        Req(r.SimT), Req(r.T),
+                        r.Moment == null ? (HabitMoment?)null : LogCodes.ParseHabitMoment(r.Moment));
                 case "StepAnswered":
                     return new StepAnswered(Req(r.EventId), LogCodes.ParseStep(r.Step), r.ChoiceId, Req(r.IsCorrect),
                         LogCodes.ParseError(r.ErrorCode), Req(r.HelpInstead), Req(r.DecisionSec),
@@ -144,6 +148,9 @@ namespace SugarDash.Infrastructure.Logging
                 case "SectionEntered":
                     return new SectionEntered(r.Section ?? throw new FormatException("section이 비었다"),
                         Req(r.DistanceM), Req(r.SimT), Req(r.T));
+                case "SceneEntered":
+                    return new SceneEntered(r.Scene ?? throw new FormatException("scene이 비었다"),
+                        LogCodes.ParseTimeOfDay(r.TimeOfDay), Req(r.DayIndex), Req(r.DistanceM), Req(r.SimT), Req(r.T));
                 case "GlucoseRangeEntered":
                     return new GlucoseRangeEntered(Req(r.Actual), Req(r.SimT), Req(r.T));
                 case "GlucoseRangeExited":
@@ -154,6 +161,23 @@ namespace SugarDash.Infrastructure.Logging
                     return new GraceEnded(Req(r.EventId), Req(r.SimT), Req(r.T));
                 case "TrackSnackEaten":
                     return new TrackSnackEaten(r.SnackId, Req(r.Servings), Req(r.SimT), Req(r.T));
+                case "NoticeStarted":
+                    return new NoticeStarted(Req(r.EventId), LogCodes.ParseNoticeKind(r.Kind), Req(r.SimT),
+                        Req(r.T), Req(r.Actual));
+                case "LowEventTriggered":
+                    return new LowEventTriggered(Req(r.EventId), Req(r.SimT), Req(r.T), Req(r.Actual));
+                case "LowResolved":
+                    return new LowResolved(Req(r.EventId), Req(r.AllCorrect), Req(r.SimT), Req(r.T));
+                case "FoodEaten":
+                    return new FoodEaten(r.FoodId ?? throw new FormatException("foodId가 비었다"), Req(r.Actual),
+                        Req(r.SimT), Req(r.T));
+                case "RestStarted":
+                    return new RestStarted(Req(r.Actual), Req(r.SimT), Req(r.T));
+                case "RestEnded":
+                    return new RestEnded(Req(r.Actual), Req(r.SimT), Req(r.T));
+                case "HabitCheck":
+                    return new HabitCheckEnded(LogCodes.ParseHabitMoment(r.Moment),
+                        LogCodes.ParseHabitOutcome(r.Outcome), r.ReactionSec, Req(r.SimT), Req(r.T));
                 default:
                     return null;
             }

@@ -1,60 +1,85 @@
 {
+  "trackType": "type1",
   "configVersion": "0.1.0",
   "unit": "mg/dL",
   "time": {
-    "timeScale": null,
+    "timeScale": 150,
     "recheckIntervalRealMin": 15,
     "recheckIntervalSource": "ISPAD 2022 Ch.12, doi:10.1111/pedi.13443",
-    "fastForwardTickSimSec": null
+    "fastForwardTickSimSec": 0.5
   },
   "glucose": {
-    "initial": null,
-    "min": null,
-    "max": null,
-    "hypoThreshold": null,
-    "hypoReleaseMargin": null,
-    "hyperThreshold": null,
-    "hyperReleaseMargin": null,
-    "baseDecayPerSec": null,
-    "runDecayPerSec": null,
-    "normalRangeMin": null
+    "initial": 120,
+    "min": 20,
+    "max": 400,
+    "hypoThreshold": 70,
+    "hypoReleaseMargin": 10,
+    "hyperThreshold": 250,
+    "hyperReleaseMargin": 20,
+    "baseDecayPerSec": 0.3,
+    "runDecayPerSec": 0.7,
+    "normalRangeMin": 70,
+    "normalRangeMax": 180
   },
-  "recurrence": { "cooldownSec": null },
-  "display": { "delaySec": null, "warningThreshold": null },
+  "recurrence": { "cooldownSec": 10 },
+  "display": { "delaySec": 3, "warningThreshold": 80, "barGreenFrom": 90 },
   "hypo": {
-    "step1TimeLimitSec": null,
-    "step2TimeLimitSec": null,
-    "step3TimeLimitSec": null,
-    "step4TimeLimitSec": null,
-    "guardianPromptTimeLimitSec": null,
-    "resumeCountdownSec": null,
-    "graceSec": null,
-    "answerFeedbackSec": null,
+    "step1TimeLimitSec": 10,
+    "step2TimeLimitSec": 10,
+    "step3TimeLimitSec": 10,
+    "step4TimeLimitSec": 10,
+    "guardianPromptTimeLimitSec": 8,
+    "resumeCountdownSec": 3,
+    "graceSec": 3,
+    "answerFeedbackSec": 1.5,
     "guardianSnackId": "juice",
-    "doses": { "under": null, "proper": null, "over": null }
+    "doses": { "under": 1, "proper": 2, "over": 3 }
   },
-  "hyper": { "notifyTimeLimitSec": null },
-  "suddenDrop": { "chancePerSec": null, "amount": null, "durationSec": null },
+  "hyper": { "notifyTimeLimitSec": 10 },
+  "type1": { "habitCheckWindowSec": 5 },
+  "suddenDrop": { "chancePerSec": 0.01, "amount": 20, "durationSec": 5 },
   "snacks": [
-    { "id": "juice", "kind": "fast", "totalRise": null, "onsetSec": null, "absorbSec": null, "source": null },
-    { "id": "cracker", "kind": "slow", "totalRise": null, "onsetSec": null, "absorbSec": null, "source": null }
+    {"id": "juice", "kind": "fast", "totalRise": 31.5, "onsetSec": 1, "absorbSec": 2, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (orange juice)"},
+    {"id": "soda", "kind": "fast", "totalRise": 31.5, "onsetSec": 1, "absorbSec": 2, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (regular soft drink)"},
+    {"id": "cracker", "kind": "slow", "totalRise": 15, "onsetSec": 2, "absorbSec": 5, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (slower-acting carbohydrate: biscuits)"},
+    {"id": "apple", "kind": "slow", "totalRise": 15, "onsetSec": 2, "absorbSec": 5, "source": "ISPAD 2022 Hypoglycemia, Pediatr Diabetes 23(8):1322-1340, doi:10.1111/pedi.13443, 9 Hypoglycemia Treatment (slower-acting carbohydrate: fruit)"}
   ],
   "runner": {
-    "trackSnackServings": null,
-    "trackSnackIntervalMinSec": null, "trackSnackIntervalMaxSec": null
+    "trackSnackServings": 0.5,
+    "trackSnackIntervalMinSec": 6, "trackSnackIntervalMaxSec": 10
   },
-  "elimination": { "glucoseLow": null, "glucoseHigh": null },
-  "symptom": { "shakeStartGlucose": null },
+  "elimination": { "glucoseLow": 54, "glucoseHigh": 300 },
+  "symptom": { "shakeStartGlucose": 80 },
   "score": {
-    "inRangePerSec": null, "perMeter": null,
+    "inRangePerSec": 1, "perMeter": 0.1,
     "correct": {
-      "recognize": null, "respond": null, "dose": null, "remeasure": null, "notify": null, "hyperNotify": null
+      "recognize": 10, "respond": 10, "dose": 10, "remeasure": 10, "notify": 10, "hyperNotify": 10
     },
     "errors": {
-      "S_MISSED": null, "RS_SLOW": null, "RS_KEEP_RUNNING": 0, "RS_NONE": null, "RS_TIMEOUT": null,
-      "HELP_INSTEAD": null, "DS_UNDER": null, "DS_OVER": null, "DS_TIMEOUT": null,
-      "RC_NO_RECHECK": null, "RC_NO_NOTIFY": null, "HY_KEEP_RUNNING": 0, "HY_TIMEOUT": null
+      "S_MISSED": 0, "RS_SLOW": 2, "RS_KEEP_RUNNING": 0, "RS_NONE": 0, "RS_TIMEOUT": 0,
+      "HELP_INSTEAD": 2, "DS_UNDER": 2, "DS_OVER": 2, "DS_TIMEOUT": 0,
+      "RC_NO_RECHECK": 0, "RC_NO_NOTIFY": 0, "HY_KEEP_RUNNING": 0, "HY_TIMEOUT": 0
     }
   },
-  "sections": [ { "id": "signal" } ]
+  "sections": [
+    { "id": "signal", "lengthM": 300 },
+    {
+      "id": "condition", "days": 1,
+      "scenes": [
+        {"id": "schoolyard", "timeOfDay": "morning", "lengthM": 200, "habitCheck": "preExercise", "overrides": {"runDecayPerSec": 0.9}},
+        {"id": "playground", "timeOfDay": "afternoon", "lengthM": 200, "overrides": {}},
+        {"id": "outing", "timeOfDay": "evening", "lengthM": 200, "overrides": {}},
+        {"id": "home", "timeOfDay": "night", "lengthM": 140, "spawns": false, "habitCheck": "bedtime"}
+      ]
+    },
+    {
+      "id": "complex",
+      "scenes": [
+        {"id": "schoolyard", "timeOfDay": "morning", "lengthM": 200, "habitCheck": "preExercise", "overrides": {"runDecayPerSec": 0.9, "suddenDropChancePerSec": 0.02, "emptyBagChance": 0.5}},
+        {"id": "playground", "timeOfDay": "afternoon", "lengthM": 200, "overrides": {"trackSnackIds": ["cracker", "apple"], "trackSnackIntervalMinSec": 10, "trackSnackIntervalMaxSec": 14}},
+        {"id": "outing", "timeOfDay": "evening", "lengthM": 200, "overrides": {"trackSnackIntervalMinSec": 3, "trackSnackIntervalMaxSec": 4}},
+        {"id": "home", "timeOfDay": "night", "lengthM": 140, "spawns": false, "habitCheck": "bedtime"}
+      ]
+    }
+  ]
 }

@@ -13,6 +13,11 @@ namespace SugarDash.Domain.Config
         public static IReadOnlyList<string> Validate(GameConfig config)
         {
             var errors = new List<string>();
+            if (config.TrackType == TrackType.Type2)
+            {
+                ValidateType2(errors, config);
+                return errors;
+            }
             var g = config.Glucose;
             var levels = g.Levels;
 
@@ -51,6 +56,7 @@ namespace SugarDash.Domain.Config
             if (!(g.Display.WarningThreshold >= levels.HypoThreshold))
                 errors.Add($"display.warningThreshold ≥ glucose.hypoThreshold 이어야 한다 " +
                            $"({g.Display.WarningThreshold} < {levels.HypoThreshold})");
+            ValidateBarGreenFrom(errors, g.Display, levels);
 
             // 6. chancePerSec는 1초당 확률이므로 1을 넘을 수 없다.
             if (!(g.SuddenDrop.ChancePerSec >= 0 && g.SuddenDrop.ChancePerSec <= 1))
@@ -133,45 +139,194 @@ namespace SugarDash.Domain.Config
                            $"(glucoseLow={elimination.GlucoseLow}, shakeStartGlucose={shakeStart}, max={levels.Max})");
 
             // 22. 점수
-            ValidateScore(errors, config.Score);
+            ValidateScore(errors, config.Score, Type1Steps, Type1Codes,
+                new[] { HypoErrorCode.RsKeepRunning, HypoErrorCode.HyKeepRunning });
 
             // 23. 구간
-            ValidateSections(errors, config.Sections);
+            ValidateSections(errors, config);
+
+            // 25. 혈당 재기 습관 순간(docs/section2.md 7.1절)
+            ValidateHabitCheck(errors, config);
 
             return errors;
         }
 
-        private static void ValidateScore(List<string> errors, ScoreConfig score)
+        private static void ValidateHabitCheck(List<string> errors, GameConfig config)
+        {
+            if (config.Type1 != null)
+            {
+                Positive(errors, "type1.habitCheckWindowSec", config.Type1.HabitCheckWindowSec);
+                return;
+            }
+            bool used = config.Sections.Where(s => s.HasScenes).SelectMany(s => s.Scenes).Any(s => s.HabitCheck.HasValue);
+            if (used) errors.Add("type1: habitCheck를 쓰는 장면이 있으면 type1.habitCheckWindowSec가 있어야 한다");
+        }
+
+        private static readonly HypoStep[] Type1Steps =
+        {
+            HypoStep.Recognize, HypoStep.Respond, HypoStep.Dose, HypoStep.Remeasure, HypoStep.Notify,
+            HypoStep.HyperNotify,
+        };
+
+        private static readonly HypoErrorCode[] Type1Codes =
+        {
+            HypoErrorCode.SMissed, HypoErrorCode.RsSlow, HypoErrorCode.RsKeepRunning, HypoErrorCode.RsNone,
+            HypoErrorCode.RsTimeout, HypoErrorCode.DsUnder, HypoErrorCode.DsOver, HypoErrorCode.DsTimeout,
+            HypoErrorCode.RcNoRecheck, HypoErrorCode.RcNoNotify, HypoErrorCode.HelpInstead,
+            HypoErrorCode.HyKeepRunning, HypoErrorCode.HyTimeout,
+        };
+
+        private static readonly HypoStep[] Type2Steps = { HypoStep.HyperNotify, HypoStep.LowNotify };
+
+        private static readonly HypoErrorCode[] Type2Codes =
+        {
+            HypoErrorCode.HyKeepRunning, HypoErrorCode.HyJuice, HypoErrorCode.HyTimeout,
+            HypoErrorCode.LoKeepRunning, HypoErrorCode.LoTimeout,
+        };
+
+        private static readonly HypoErrorCode[] Type2ZeroCodes = { HypoErrorCode.HyKeepRunning, HypoErrorCode.LoKeepRunning };
+
+        // 22. 유형마다 필요한 단계·오류 코드와 0 고정 코드가 다르다.
+        private static void ValidateScore(List<string> errors, ScoreConfig score, IReadOnlyList<HypoStep> steps,
+            IReadOnlyList<HypoErrorCode> codes, IReadOnlyList<HypoErrorCode> zeroCodes)
         {
             NonNegative(errors, "score.inRangePerSec", score.InRangePerSec);
             NonNegative(errors, "score.perMeter", score.PerMeter);
-            foreach (HypoStep step in Enum.GetValues(typeof(HypoStep)))
+            foreach (var step in steps)
             {
                 if (!score.CorrectWeights.TryGetValue(step, out var weight))
                     errors.Add($"score.correct: {step} 없음");
                 else
                     NonNegative(errors, $"score.correct.{step}", weight);
             }
-            foreach (HypoErrorCode code in Enum.GetValues(typeof(HypoErrorCode)))
+            foreach (var code in codes)
             {
-                if (code == HypoErrorCode.None) continue;
                 if (!score.ErrorWeights.TryGetValue(code, out var weight))
                     errors.Add($"score.errors: {code} 없음");
                 else
                     NonNegative(errors, $"score.errors.{code}", weight);
             }
             // 위험한 선택은 0점이다.
-            foreach (var code in new[] { HypoErrorCode.RsKeepRunning, HypoErrorCode.HyKeepRunning })
+            foreach (var code in zeroCodes)
             {
                 if (score.ErrorWeights.TryGetValue(code, out var weight) && weight != 0)
                     errors.Add($"score.errors.{code}는 0 이어야 한다 ({weight})");
             }
         }
 
+        // 2형 불변식(설계 8.3절). 1형 전용 규칙(측정기, 표시 지연, 4단계, 급하강, 흔들림)은 검사하지 않는다.
+        // 아래쪽 색 바뀜 구간(hypoThreshold → barGreenFrom)이 있어야 하고, 초록 구간이 적정 범위 위쪽 끝을 넘지 않는다.
+        private static void ValidateBarGreenFrom(List<string> errors, DisplayConfig display, GlucoseLevelConfig levels)
+        {
+            if (!(levels.HypoThreshold < display.BarGreenFrom && display.BarGreenFrom <= levels.NormalRangeMax))
+                errors.Add($"glucose.hypoThreshold < display.barGreenFrom ≤ glucose.normalRangeMax 이어야 한다 " +
+                           $"(hypoThreshold={levels.HypoThreshold}, barGreenFrom={display.BarGreenFrom}, " +
+                           $"normalRangeMax={levels.NormalRangeMax})");
+        }
+
+        private static void ValidateType2(List<string> errors, GameConfig config)
+        {
+            var levels = config.Glucose.Levels;
+            var t2 = config.Type2;
+            if (t2 == null)
+            {
+                errors.Add("type2 설정이 없다");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(config.ConfigVersion))
+                errors.Add("configVersion이 비어 있다");
+            if (config.Unit != GameConfig.RequiredUnit)
+                errors.Add($"unit은 {GameConfig.RequiredUnit} 이어야 한다 ({config.Unit})");
+            Positive(errors, "time.timeScale", config.Glucose.Time.TimeScale);
+
+            if (!(levels.Min < levels.HypoThreshold && levels.HypoThreshold < levels.Initial &&
+                  levels.Initial < levels.HyperThreshold && levels.HyperThreshold <= levels.Max))
+                errors.Add($"glucose: min < hypoThreshold < initial < hyperThreshold ≤ max 이어야 한다 " +
+                           $"(min={levels.Min}, hypoThreshold={levels.HypoThreshold}, initial={levels.Initial}, " +
+                           $"hyperThreshold={levels.HyperThreshold}, max={levels.Max})");
+            if (!(levels.HypoReleaseMargin > 0))
+                errors.Add($"glucose.hypoReleaseMargin > 0 이어야 한다 ({levels.HypoReleaseMargin})");
+            if (!(levels.HyperReleaseMargin > 0))
+                errors.Add($"glucose.hyperReleaseMargin > 0 이어야 한다 ({levels.HyperReleaseMargin})");
+            NonNegative(errors, "glucose.baseDecayPerSec", levels.BaseDecayPerSec);
+            NonNegative(errors, "glucose.runDecayPerSec", levels.RunDecayPerSec);
+
+            // 1
+            var elimination = config.Elimination;
+            if (!(levels.Min <= elimination.GlucoseLow && elimination.GlucoseLow < levels.HypoThreshold))
+                errors.Add($"glucose.min ≤ elimination.glucoseLow < glucose.hypoThreshold 이어야 한다 " +
+                           $"(min={levels.Min}, glucoseLow={elimination.GlucoseLow}, hypoThreshold={levels.HypoThreshold})");
+            if (!(levels.HyperThreshold < elimination.GlucoseHigh && elimination.GlucoseHigh <= levels.Max))
+                errors.Add($"glucose.hyperThreshold < elimination.glucoseHigh ≤ glucose.max 이어야 한다 " +
+                           $"(hyperThreshold={levels.HyperThreshold}, glucoseHigh={elimination.GlucoseHigh}, max={levels.Max})");
+            // 2
+            if (!(levels.HypoReleaseLevel < levels.HyperReleaseLevel))
+                errors.Add($"glucose: hypoThreshold + hypoReleaseMargin < hyperThreshold − hyperReleaseMargin 이어야 한다 " +
+                           $"({levels.HypoReleaseLevel} ≥ {levels.HyperReleaseLevel})");
+            // 3
+            if (!(levels.HypoThreshold <= levels.NormalRangeMin && levels.NormalRangeMin < levels.NormalRangeMax &&
+                  levels.NormalRangeMax <= levels.HyperThreshold))
+                errors.Add($"glucose: hypoThreshold ≤ normalRangeMin < normalRangeMax ≤ hyperThreshold 이어야 한다 " +
+                           $"(hypoThreshold={levels.HypoThreshold}, normalRangeMin={levels.NormalRangeMin}, " +
+                           $"normalRangeMax={levels.NormalRangeMax}, hyperThreshold={levels.HyperThreshold})");
+
+            // 혈당바: 늦게 따라오는 바 색보다 몸의 신호(notice)가 먼저 오도록 지연 ≥ 유지 시간.
+            var display = config.Glucose.Display;
+            NonNegative(errors, "display.delaySec", display.DelaySec);
+            double holdSec = Math.Max(t2.HighHoldSec, t2.LowHoldSec);
+            if (!(display.DelaySec >= holdSec))
+                errors.Add($"display.delaySec ≥ max(type2.highHoldSec, type2.lowHoldSec) 이어야 한다 " +
+                           $"({display.DelaySec} < {holdSec})");
+            ValidateBarGreenFrom(errors, display, levels);
+
+            // 4
+            NonNegative(errors, "type2.highHoldSec", t2.HighHoldSec);
+            NonNegative(errors, "type2.lowHoldSec", t2.LowHoldSec);
+            NonNegative(errors, "type2.noticeSec", t2.NoticeSec);
+            NonNegative(errors, "type2.answerFeedbackSec", t2.AnswerFeedbackSec);
+            Positive(errors, "type2.tellTimeLimitSec", t2.TellTimeLimitSec);
+            Positive(errors, "type2.guardianPromptTimeLimitSec", t2.GuardianPromptTimeLimitSec);
+            Positive(errors, "type2.resumeCountdownSec", t2.ResumeCountdownSec);
+            Positive(errors, "type2.graceSec", t2.GraceSec);
+            Positive(errors, "type2.restDurationSec", t2.RestDurationSec);
+
+            // 5
+            if (!(0 < t2.FoodRowIntervalMinSec && t2.FoodRowIntervalMinSec <= t2.FoodRowIntervalMaxSec))
+                errors.Add($"0 < type2.foodRowIntervalMinSec ≤ type2.foodRowIntervalMaxSec 이어야 한다 " +
+                           $"(min={t2.FoodRowIntervalMinSec}, max={t2.FoodRowIntervalMaxSec})");
+            if (!(0 < t2.RestIntervalMinSec && t2.RestIntervalMinSec <= t2.RestIntervalMaxSec))
+                errors.Add($"0 < type2.restIntervalMinSec ≤ type2.restIntervalMaxSec 이어야 한다 " +
+                           $"(min={t2.RestIntervalMinSec}, max={t2.RestIntervalMaxSec})");
+
+            // 6, 7
+            var foods = config.Glucose.Snacks;
+            if (foods.Count < 2)
+                errors.Add($"foods: 2개 이상이어야 한다 ({foods.Count})");
+            var duplicateIds = foods.GroupBy(f => f.Id).Where(group => group.Count() > 1).Select(group => group.Key)
+                .ToList();
+            if (duplicateIds.Count > 0)
+                errors.Add("foods: id가 중복된다 (" + string.Join(", ", duplicateIds) + ")");
+            if (!foods.Any(f => f.Id == t2.GuardianSnackId))
+                errors.Add($"type2.guardianSnackId는 foods에 있어야 한다 ({t2.GuardianSnackId})");
+            if (!foods.Any(f => f.Id == t2.JuiceChoiceFoodId))
+                errors.Add($"type2.juiceChoiceFoodId는 foods에 있어야 한다 ({t2.JuiceChoiceFoodId})");
+            for (int i = 0; i < foods.Count; i++)
+            {
+                NonNegative(errors, $"foods[{i}].totalRise", foods[i].TotalRise);
+                NonNegative(errors, $"foods[{i}].onsetSec", foods[i].OnsetSec);
+                Positive(errors, $"foods[{i}].absorbSec", foods[i].AbsorbSec);
+            }
+
+            ValidateScore(errors, config.Score, Type2Steps, Type2Codes, Type2ZeroCodes);
+            ValidateSections(errors, config);
+        }
+
         private static readonly string[] SectionIds = { "signal", "condition", "complex" };
 
-        private static void ValidateSections(List<string> errors, IReadOnlyList<SectionConfig> sections)
+        private static void ValidateSections(List<string> errors, GameConfig config)
         {
+            var sections = config.Sections;
             if (sections.Count == 0)
             {
                 errors.Add("sections: 1개 이상이어야 한다");
@@ -187,7 +342,21 @@ namespace SugarDash.Domain.Config
                     errors.Add($"sections[{i}].id가 중복된다 ({section.Id})");
 
                 bool last = i == sections.Count - 1;
-                if (last)
+                if (section.HasScenes)
+                {
+                    if (last && section.Days != null)
+                        errors.Add($"sections[{i}].days는 마지막 구간에서 비어 있어야 한다(끝없이 되풀이) ({section.Days})");
+                    else if (!last && !(section.Days >= 1))
+                        errors.Add($"sections[{i}].days ≥ 1 이어야 한다(마지막이 아닌 장면 구간) ({section.Days})");
+                    if (section.LengthM != null)
+                        errors.Add($"sections[{i}].lengthM은 장면이 있는 구간에서 비어 있어야 한다 ({section.LengthM})");
+                    ValidateScenes(errors, config, i, section.Scenes);
+                }
+                else if (section.Days != null)
+                {
+                    errors.Add($"sections[{i}].days는 장면이 있는 구간에서만 쓴다 ({section.Days})");
+                }
+                else if (last)
                 {
                     if (section.LengthM != null)
                         errors.Add($"sections[{i}].lengthM은 마지막 구간에서 비어 있어야 한다 ({section.LengthM})");
@@ -199,6 +368,105 @@ namespace SugarDash.Domain.Config
             }
         }
 
+        private static void ValidateScenes(List<string> errors, GameConfig config, int sectionIndex,
+            IReadOnlyList<SceneConfig> scenes)
+        {
+            if (scenes.Count == 0)
+            {
+                errors.Add($"sections[{sectionIndex}].scenes: 1개 이상이어야 한다");
+                return;
+            }
+            var seen = new HashSet<string>();
+            for (int j = 0; j < scenes.Count; j++)
+            {
+                var scene = scenes[j];
+                string path = $"sections[{sectionIndex}].scenes[{j}]";
+                if (string.IsNullOrEmpty(scene.Id))
+                    errors.Add($"{path}.id는 비어 있으면 안 된다");
+                else if (!seen.Add(scene.Id))
+                    errors.Add($"{path}.id가 중복된다 ({scene.Id})");
+
+                // 장면은 되풀이되므로 끝없는 장면은 안 된다.
+                double? length = scene.LengthM;
+                if (!(length.HasValue && length.Value > 0 && !double.IsInfinity(length.Value)))
+                    errors.Add($"{path}.lengthM > 0 이고 유한해야 한다 ({length})");
+
+                if (config.TrackType == TrackType.Type2) OtherTypeKey(errors, path, "habitCheck", scene.HabitCheck.HasValue);
+                ValidateOverrides(errors, config, path, scene.Overrides);
+            }
+        }
+
+        // 덮어쓴 값은 전역 값과 같은 규칙으로 검사한다. 간격은 덮어쓴 뒤의 min·max 쌍으로 본다.
+        private static void ValidateOverrides(List<string> errors, GameConfig config, string path, SceneOverrides o)
+        {
+            if (o.RunDecayPerSec.HasValue)
+                NonNegative(errors, $"{path}.runDecayPerSec", o.RunDecayPerSec.Value);
+
+            if (config.TrackType == TrackType.Type2)
+            {
+                OtherTypeKey(errors, path, "suddenDropChancePerSec", o.SuddenDropChancePerSec.HasValue);
+                OtherTypeKey(errors, path, "emptyBagChance", o.EmptyBagChance.HasValue);
+                OtherTypeKey(errors, path, "trackSnackIds", o.TrackSnackIds != null);
+                OtherTypeKey(errors, path, "trackSnackIntervalMinSec", o.TrackSnackIntervalMinSec.HasValue);
+                OtherTypeKey(errors, path, "trackSnackIntervalMaxSec", o.TrackSnackIntervalMaxSec.HasValue);
+                if (o.FoodRowIds != null)
+                {
+                    var foods = config.Glucose.Snacks;
+                    // 음식 줄에는 서로 다른 음식 2개가 놓인다.
+                    if (o.FoodRowIds.Distinct().Count() < 2)
+                        errors.Add($"{path}.foodRowIds: 서로 다른 id가 2개 이상이어야 한다");
+                    foreach (var id in o.FoodRowIds.Where(id => foods.All(f => f.Id != id)).Distinct())
+                        errors.Add($"{path}.foodRowIds는 foods에 있어야 한다 ({id})");
+                }
+                var t2 = config.Type2;
+                IntervalOverride(errors, path, "foodRowInterval", o.FoodRowIntervalMinSec, o.FoodRowIntervalMaxSec,
+                    t2.FoodRowIntervalMinSec, t2.FoodRowIntervalMaxSec);
+                IntervalOverride(errors, path, "restInterval", o.RestIntervalMinSec, o.RestIntervalMaxSec,
+                    t2.RestIntervalMinSec, t2.RestIntervalMaxSec);
+                return;
+            }
+
+            OtherTypeKey(errors, path, "foodRowIds", o.FoodRowIds != null);
+            OtherTypeKey(errors, path, "foodRowIntervalMinSec", o.FoodRowIntervalMinSec.HasValue);
+            OtherTypeKey(errors, path, "foodRowIntervalMaxSec", o.FoodRowIntervalMaxSec.HasValue);
+            OtherTypeKey(errors, path, "restIntervalMinSec", o.RestIntervalMinSec.HasValue);
+            OtherTypeKey(errors, path, "restIntervalMaxSec", o.RestIntervalMaxSec.HasValue);
+            if (o.SuddenDropChancePerSec.HasValue)
+            {
+                double chance = o.SuddenDropChancePerSec.Value;
+                if (!(chance >= 0 && chance <= 1))
+                    errors.Add($"{path}.suddenDropChancePerSec는 0 이상 1 이하여야 한다 ({chance})");
+            }
+            if (o.EmptyBagChance.HasValue && !(o.EmptyBagChance.Value >= 0 && o.EmptyBagChance.Value <= 1))
+                errors.Add($"{path}.emptyBagChance는 0 이상 1 이하여야 한다 ({o.EmptyBagChance.Value})");
+            if (o.TrackSnackIds != null)
+            {
+                var snacks = config.Glucose.Snacks;
+                if (o.TrackSnackIds.Count == 0)
+                    errors.Add($"{path}.trackSnackIds: 1개 이상이어야 한다");
+                foreach (var id in o.TrackSnackIds.Where(id => snacks.All(s => s.Id != id)).Distinct())
+                    errors.Add($"{path}.trackSnackIds는 snacks에 있어야 한다 ({id})");
+            }
+            var runner = config.Runner;
+            IntervalOverride(errors, path, "trackSnackInterval", o.TrackSnackIntervalMinSec, o.TrackSnackIntervalMaxSec,
+                runner.TrackSnackIntervalMinSec, runner.TrackSnackIntervalMaxSec);
+        }
+
+        private static void OtherTypeKey(List<string> errors, string path, string key, bool present)
+        {
+            if (present) errors.Add($"{path}.{key}는 이 유형 설정에 쓸 수 없다");
+        }
+
+        private static void IntervalOverride(List<string> errors, string path, string key, double? min, double? max,
+            double globalMin, double globalMax)
+        {
+            if (!min.HasValue && !max.HasValue) return;
+            double lo = min ?? globalMin;
+            double hi = max ?? globalMax;
+            if (!(0 < lo && lo <= hi))
+                errors.Add($"0 < {path}.{key}MinSec ≤ {path}.{key}MaxSec 이어야 한다 (덮어쓴 뒤 min={lo}, max={hi})");
+        }
+
         // 13~18. 저혈당 이벤트(HypoEventFsm) 설정.
         private static void ValidateHypo(List<string> errors, GameConfig config)
         {
@@ -208,10 +476,11 @@ namespace SugarDash.Domain.Config
             var doses = hypo.Doses;
 
             // 13
-            if (!(levels.HypoThreshold <= levels.NormalRangeMin && levels.NormalRangeMin < levels.HyperThreshold))
-                errors.Add($"glucose: hypoThreshold ≤ normalRangeMin < hyperThreshold 이어야 한다 " +
+            if (!(levels.HypoThreshold <= levels.NormalRangeMin && levels.NormalRangeMin < levels.NormalRangeMax &&
+                  levels.NormalRangeMax <= levels.HyperThreshold))
+                errors.Add($"glucose: hypoThreshold ≤ normalRangeMin < normalRangeMax ≤ hyperThreshold 이어야 한다 " +
                            $"(hypoThreshold={levels.HypoThreshold}, normalRangeMin={levels.NormalRangeMin}, " +
-                           $"hyperThreshold={levels.HyperThreshold})");
+                           $"normalRangeMax={levels.NormalRangeMax}, hyperThreshold={levels.HyperThreshold})");
 
             // W가 유효하지 않으면 9번이 이미 보고하므로 W에서 나온 14·18번은 건너뛴다.
             double recheck = g.Time.RecheckIntervalGameSec;
@@ -307,9 +576,28 @@ namespace SugarDash.Domain.Config
             var hypo = config.Hypo;
             double baseDecay = levels.BaseDecayPerSec;
             return levels.HypoThreshold - g.SuddenDrop.Amount
-                   - (baseDecay + levels.RunDecayPerSec) * hypo.Step1TimeLimitSec
+                   - (baseDecay + MaxRunDecay(config)) * hypo.Step1TimeLimitSec
                    - baseDecay * (3 * hypo.GuardianPromptTimeLimitSec + hypo.Step2TimeLimitSec + hypo.Step3TimeLimitSec
                                   + FeedbackWindowsBeforeDose * ValidFeedbackSec(hypo));
+        }
+
+        /// <summary>
+        /// 1단계(주행 계속) 동안의 달리기 감소. 저혈당은 어느 장면에서든 시작될 수 있으므로
+        /// 전역 값과 장면 덮어쓰기 중 가장 큰 값을 쓴다.
+        /// </summary>
+        private static double MaxRunDecay(GameConfig config)
+        {
+            double max = config.Glucose.Levels.RunDecayPerSec;
+            foreach (var section in config.Sections)
+            {
+                if (!section.HasScenes) continue;
+                foreach (var scene in section.Scenes)
+                {
+                    double? o = scene.Overrides.RunDecayPerSec;
+                    if (o.HasValue && o.Value > max) max = o.Value;
+                }
+            }
+            return max;
         }
 
         // NaN도 위반으로 잡도록 부정형으로 비교한다.

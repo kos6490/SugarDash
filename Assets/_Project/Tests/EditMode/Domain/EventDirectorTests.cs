@@ -22,6 +22,7 @@ namespace SugarDash.Domain.Tests
         private EventDirector _director;
         private List<HypoEventTriggered> _hypos;
         private List<SuddenDropStarted> _drops;
+        private List<HyperEventTriggered> _hypers;
         private List<GaugeWarningRaised> _warnings;
         private List<GlucoseRangeEntered> _entered;
         private List<GlucoseRangeExited> _exited;
@@ -36,6 +37,8 @@ namespace SugarDash.Domain.Tests
             _drops = new List<SuddenDropStarted>();
             bus.Subscribe<HypoEventTriggered>(_hypos.Add);
             bus.Subscribe<SuddenDropStarted>(_drops.Add);
+            _hypers = new List<HyperEventTriggered>();
+            bus.Subscribe<HyperEventTriggered>(_hypers.Add);
             _warnings = new List<GaugeWarningRaised>();
             bus.Subscribe<GaugeWarningRaised>(_warnings.Add);
             _entered = new List<GlucoseRangeEntered>();
@@ -346,6 +349,84 @@ namespace SugarDash.Domain.Tests
             Assert.That(_exited, Has.Count.EqualTo(1));
             Assert.That(_exited[0].Actual, Is.EqualTo(250).Within(1e-9));
             Assert.That(_director.IsInTargetRange, Is.False);
+        }
+
+        [Test]
+        public void TargetRange_UsesNormalRangeMax_BelowHyperThreshold()
+        {
+            // 적정 범위 위쪽(180)은 고혈당 알리기 기준(250)과 따로다.
+            Setup(b => { b.Initial = 165; b.NormalRangeMax = 180; });
+            _model.EatSnack("juice", 1); // 30 상승, onset 1, absorb 2
+
+            Run(1); // 165
+            Assert.That(_exited, Is.Empty);
+            Run(1); // 180: 위쪽 경계와 같으면 범위 밖
+
+            Assert.That(_exited, Has.Count.EqualTo(1));
+            Assert.That(_exited[0].Actual, Is.EqualTo(180).Within(1e-9));
+            Assert.That(_hypers, Is.Empty, "고혈당 알리기 기준(250)에는 닿지 않았다");
+        }
+
+        [Test]
+        public void SetSuddenDropChance_Zero_NeverStarts()
+        {
+            Setup(b => b.SuddenDropChancePerSec = 1, 0.5); // 확률 0이면 난수를 읽지 않는다
+
+            _director.SetSuddenDropChancePerSec(0);
+            Run(5);
+            Assert.That(_drops, Is.Empty);
+
+            _director.SetSuddenDropChancePerSec(null);
+            Run(1);
+            Assert.That(_drops, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Gate_None_BlocksHypoHyperAndSuddenDrop()
+        {
+            Setup(b => { b.Initial = 60; b.SuddenDropChancePerSec = 1; }, 0.5, 0.5, 0.5);
+            Assert.That(_director.Gate, Is.EqualTo(TriggerGate.All));
+            _director.SetTriggerGate(TriggerGate.None);
+
+            Run(3);
+
+            Assert.That(_hypos, Is.Empty);
+            Assert.That(_drops, Is.Empty);
+            Assert.That(_hypers, Is.Empty);
+
+            _director.SetTriggerGate(TriggerGate.All);
+            Run(1);
+            Assert.That(_hypos, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Gate_LowOnly_AllowsHypo_BlocksHyper()
+        {
+            Setup(b => { b.Initial = 60; b.SuddenDropChancePerSec = 1; }, 0.5, 0.5);
+            _director.SetTriggerGate(TriggerGate.LowOnly);
+            Run(1);
+            Assert.That(_hypos, Has.Count.EqualTo(1));
+            Assert.That(_drops, Is.Empty);
+
+            Setup(b => b.Initial = 260);
+            _director.SetTriggerGate(TriggerGate.LowOnly);
+            Run(2);
+            Assert.That(_hypers, Is.Empty);
+            Assert.That(_director.IsHyperTriggerPending, Is.False);
+        }
+
+        [Test]
+        public void Gate_HighOnly_AllowsHyper_BlocksHypo()
+        {
+            Setup(b => b.Initial = 260);
+            _director.SetTriggerGate(TriggerGate.HighOnly);
+            Run(1);
+            Assert.That(_hypers, Has.Count.EqualTo(1));
+
+            Setup(b => b.Initial = 60);
+            _director.SetTriggerGate(TriggerGate.HighOnly);
+            Run(2);
+            Assert.That(_hypos, Is.Empty);
         }
     }
 }

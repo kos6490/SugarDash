@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SugarDash.Domain.Director;
 using SugarDash.Domain.Events;
 using SugarDash.Domain.Hypo;
 using SugarDash.Domain.Records;
@@ -20,7 +21,7 @@ namespace SugarDash.Domain.Metrics
         private static readonly HypoStep[] AllHypoSteps =
         {
             HypoStep.Recognize, HypoStep.Respond, HypoStep.Dose, HypoStep.Remeasure, HypoStep.Notify,
-            HypoStep.HyperNotify,
+            HypoStep.HyperNotify, HypoStep.LowNotify,
         };
 
         /// <summary>결과 화면용 주행 하나의 요약.</summary>
@@ -29,7 +30,8 @@ namespace SugarDash.Domain.Metrics
             if (run == null) throw new ArgumentNullException(nameof(run));
 
             var outcome = run.Events.OfType<RunEliminated>().Any() ? RunOutcome.Eliminated : RunOutcome.Unfinished;
-            return new RunSummary(run.RunId, outcome, Events(run), HyperEvents(run), Calculate(new[] { run }));
+            return new RunSummary(run.RunId, outcome, Events(run), HyperEvents(run), Calculate(new[] { run }),
+                LowEvents(run), run.TrackType);
         }
 
         /// <summary>여러 주행을 모은 지표.</summary>
@@ -66,7 +68,12 @@ namespace SugarDash.Domain.Metrics
 
             int unnecessary = runList.SelectMany(r => r.Events.OfType<MeterPressed>()).Count(m => m.Unnecessary);
 
-            return new RunMetrics(accurate, stepAccuracy, errorCounts, medians, measuredFirst, unnecessary);
+            var habits = runList.SelectMany(r => r.Events.OfType<HabitCheckEnded>())
+                .Where(h => h.Outcome != HabitCheckOutcome.Skipped).ToList();
+            var habitCheck = new Ratio(habits.Count(h => h.Outcome == HabitCheckOutcome.Checked), habits.Count);
+
+            return new RunMetrics(accurate, stepAccuracy, errorCounts, medians, measuredFirst, unnecessary,
+                habitCheck);
         }
 
         /// <summary>주행 안의 저혈당 이벤트를 발동 순서대로 묶는다.</summary>
@@ -106,6 +113,20 @@ namespace SugarDash.Domain.Metrics
                 var resolved = run.Events.OfType<HyperResolved>().FirstOrDefault(r => r.EventId == id);
                 bool eliminated = run.Events.OfType<RunEliminated>().Any(r => r.EventId == id);
                 results.Add(new HyperEventResult(id, resolved?.AllCorrect ?? false, resolved != null || eliminated));
+            }
+            return results;
+        }
+
+        /// <summary>주행 안의 2형 저혈당 tell 이벤트를 발동 순서대로 묶는다.</summary>
+        private static IReadOnlyList<LowEventResult> LowEvents(RunRecord run)
+        {
+            var results = new List<LowEventResult>();
+            foreach (var triggered in run.Events.OfType<LowEventTriggered>())
+            {
+                int id = triggered.EventId;
+                var resolved = run.Events.OfType<LowResolved>().FirstOrDefault(r => r.EventId == id);
+                bool eliminated = run.Events.OfType<RunEliminated>().Any(r => r.EventId == id);
+                results.Add(new LowEventResult(id, resolved?.AllCorrect ?? false, resolved != null || eliminated));
             }
             return results;
         }

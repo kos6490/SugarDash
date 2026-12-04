@@ -11,6 +11,17 @@ namespace SugarDash.Presentation.Runner
         public static Transform CreatePlayer(Transform parent) =>
             Create(PrimitiveType.Capsule, parent, "Player", new Vector3(0.8f, 1f, 0.8f), new Color(0.2f, 0.45f, 0.9f));
 
+        /// <summary>탈락 장면의 어른 캐릭터. 주인공보다 조금 크고 색이 다르다. 돌려주는 Transform은 발밑이 기준점이다.</summary>
+        public static Transform CreateGuardian(Transform parent)
+        {
+            var root = new GameObject("Guardian").transform;
+            root.SetParent(parent, false);
+            var body = Create(PrimitiveType.Capsule, root, "Body", new Vector3(0.9f, 1.3f, 0.9f),
+                new Color(0.95f, 0.55f, 0.3f));
+            body.localPosition = new Vector3(0f, 1.3f, 0f);
+            return root;
+        }
+
         public static Transform CreateGround(Transform parent, float width, float length)
         {
             var ground = Create(PrimitiveType.Cube, parent, "Ground", new Vector3(width, 0.1f, length),
@@ -35,6 +46,9 @@ namespace SugarDash.Presentation.Runner
                 case TrackItemKind.Snack:
                     return Create(PrimitiveType.Sphere, parent, "Snack " + item.SnackId, Vector3.one * 0.6f,
                         new Color(1f, 0.85f, 0.2f));
+                case TrackItemKind.RestSpot:
+                    return Create(PrimitiveType.Cube, parent, "RestSpot", new Vector3(2f, 0.5f, 1f),
+                        new Color(0.3f, 0.75f, 0.45f));
                 default:
                     return Create(PrimitiveType.Cube, parent, "Marker", new Vector3(0.15f, 0.02f, 1.2f),
                         new Color(0.85f, 0.85f, 0.85f));
@@ -50,6 +64,7 @@ namespace SugarDash.Presentation.Runner
                 case TrackItemKind.HighObstacle: return 1.6f;
                 case TrackItemKind.LaneBlock: return 1.1f;
                 case TrackItemKind.Snack: return 0.8f;
+                case TrackItemKind.RestSpot: return 0.25f;
                 default: return 0.01f;
             }
         }
@@ -60,7 +75,9 @@ namespace SugarDash.Presentation.Runner
             go.name = name;
             // 충돌은 계산으로 판정하므로 물리 콜라이더는 쓰지 않는다.
             Object.Destroy(go.GetComponent<Collider>());
-            go.GetComponent<Renderer>().material.color = color;
+            var renderer = go.GetComponent<Renderer>();
+            PlaceholderMaterial.Apply(renderer);
+            renderer.material.color = color;
             var t = go.transform;
             t.SetParent(parent, false);
             t.localScale = scale;
