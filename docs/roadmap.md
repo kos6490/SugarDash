@@ -43,7 +43,7 @@
 | #4 | 4단계 대처 상태 기계(HypoEventFsm), 이벤트 결정(EventDirector), 오류 시 "어른에게 알리기"와 탈락 |
 | #5 | 기록 저장(LogRepository, 주행별 `.jsonl`)과 조회(ReportQueryService) |
 | #6 | 주행 진행(RunController): 시계 세 개, 일시정지, 주행 종료 |
-| #7 | 조립 지점(GameBootstrapper), HUD(HudPresenter), 선택 패널(HypoChoicePanel), 개발용 씬 `DevRun` |
+| #7 | 조립 지점(GameBootstrapper), HUD(HudPresenter), 선택 패널(HypoChoicePanel), 개발용 씬 `DevRun`(지금 정식 게임 씬 `Game`) |
 | #8 | 지표 계산(MetricsCalculator), 결과 흐름(GameFlowController) |
 | #9 | 러너 코어: 3레인 이동·점프·슬라이드(PlayerController), 장애물·트랙 간식(TrackSpawner), 터치·키 입력(InputAdapter). 모양은 코드로 만든 기본 도형 |
 | #10 | 결과 화면(ResultScreenView): 제목, 요약 한 줄, 다시하기 |
@@ -52,7 +52,7 @@
 | #16 | 템플릿 정리: 쓰지 않는 패키지 5개(visualscripting, multiplayer.center, collab-proxy, ai.navigation, timeline), `Assets/TutorialInfo/`, `Assets/Readme.asset` 삭제 |
 | #17 | 빌드 운영 규칙: APK 직접 설치 기준 서명 키스토어 하나(구조 담당 보관), 버전 규칙, 빌드 기록 표, 키스토어 gitignore |
 
-- 지금 에디터에서 `DevRun` 씬으로 1형 1구간(달리기 → 혈당 저하 → 측정 → 4단계 대처 → 카운트다운 → 다시 달리기 → 탈락 → 결과 → 다시하기)을 끝까지 해 볼 수 있음
+- 지금 에디터에서 `Game` 씬으로 1형 1구간(달리기 → 혈당 저하 → 측정 → 4단계 대처 → 카운트다운 → 다시 달리기 → 탈락 → 결과 → 다시하기)을 끝까지 해 볼 수 있음
 - 수치는 개발용 임시 값(`game-config.dev.json`, 실제 수치 아님)
 - 씬 구성과 확인 방법은 [dev-scene.md](dev-scene.md)에 있음
 
@@ -114,7 +114,7 @@
 | 작업 | 선행 |
 | --- | --- |
 | 음식 그림: 선택 패널 버튼과 트랙 음식에 그림 쓰기(표시 이름은 `FoodText`로 정함) | 선택지 그림(2D), 트랙 음식 모델 |
-| 정식 게임 씬 만들기와 빌드 씬 등록. 지금 빌드 씬은 템플릿 `SampleScene`뿐이고 `DevRun`은 개발용. 이때 `SampleScene`도 지움. 다른 작업이 다 들어온 뒤 마지막에 함 | 빈 틀 작업 통합 |
+| 정식 게임 씬 만들기와 빌드 씬 등록: 완료(2026-12-04). `DevRun`을 `Game`으로 바꿔 정식 씬으로 씀. 빌드 씬은 `Game` 하나, `SampleScene` 지움([build.md](build.md) 4절) | 완료 |
 | 그래픽 에셋 연결: 코드로 만든 기본 도형(PrimitiveViews)을 모델·프리팹으로 바꾸기 | 캐릭터, 트랙·배경, 장애물, 트랙 음식 모델 |
 
 ### 5.3 그래픽

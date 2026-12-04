@@ -128,7 +128,7 @@ namespace SugarDash.Presentation.Tests
 
         private const string ProjectAssetPath = "Assets/_Project/Art/World/TrackPatterns.asset";
 
-        /// <summary>DevRun에 연결된 패턴 묶음이 규칙에 맞는지. 월드 담당이 패턴을 고친 뒤 push 전에 이 테스트로 확인한다.</summary>
+        /// <summary>Game 씬에 연결된 패턴 묶음이 규칙에 맞는지. 패턴을 고친 뒤 push 전에 이 테스트로 확인한다.</summary>
         [Test]
         public void ProjectAsset_PassesRules_AndSpacing()
         {

@@ -6,7 +6,7 @@
 
 ## 0. 모든 초안에 공통으로 지킨 것
 
-- 주인공은 지금 DevRun에 연결된 고양이 캐릭터다. 이름은 정하지 않았다(`주인공` 자리).
+- 주인공은 지금 `Game` 씬에 연결된 고양이 캐릭터다. 이름은 정하지 않았다(`주인공` 자리).
 - 1형·2형 어느 쪽을 골라도 맞도록 유형 이름, 치료 방법, 약, 측정 방법은 넣지 않았다. 유형별 내용은 튜토리얼이 맡는다.
 - 아이가 할 행동은 게임 문서에 이미 있는 것만 썼다: 몸의 신호를 알아채기, 어른에게 알리기, 골고루 먹고 쉬기(`type-select.md` 1절, `tutorial.md` 9절).
 - team-rules 3절: 치료·진단 주장, 죽음·쓰러짐, 체형 변화, "나쁜 음식", 아파하는 표정, 가짜 신호를 넣지 않았다. 힘든 순간은 "지쳐 보인다"로만 그린다.
@@ -88,7 +88,7 @@ A안으로 넣었다.
 - 그림: `Assets/_Project/Art/UI/Cuttoon_A.png` 한 장(5칸을 한 쪽에 모은 그림, 대사 포함, Sprite로 가져옴). AI 도구(마인드로직)로 그리고 대사는 Jua 글꼴로 얹었다.
 - 스크립트: `Presentation/Screen/IntroCuttoonView.cs`. 처음 실행해 유형을 고른 직후 타이틀 위에 그림을 보여 준다. 화면을 누르면 닫힌다(그림이 여러 장일 때만 한 장씩 넘기고 `건너뛰기`가 보인다). 흐름을 읽기만 하고 명령을 보내지 않는다.
 - `GameBootstrapper`: `introCuttoon` 칸과 `Bind` 한 줄을 더했다.
-- 씬 연결(DevRun): 빈 오브젝트 `IntroCuttoon`에 `IntroCuttoonView`를 붙이고 `Panels`에 `Cuttoon_A` 한 장을, `Font`에 Jua를 넣는다. `Bootstrapper`의 `Intro Cuttoon` 칸에 이 오브젝트를 넣는다.
+- 씬 연결(`Game` 씬, 예전 이름 DevRun): 빈 오브젝트 `IntroCuttoon`에 `IntroCuttoonView`를 붙이고 `Panels`에 `Cuttoon_A` 한 장을, `Font`에 Jua를 넣는다. `Bootstrapper`의 `Intro Cuttoon` 칸에 이 오브젝트를 넣는다.
 - 확인하려면 `Show Every Launch`를 켠다(확인 뒤 끈다).
 - 남은 것: 화면 오브젝트를 코드로 만든다(프리팹 없음). 다시 보기 버튼 없음. "몸이 이상하다고 느껴지면", "몸의 신호" 문구의 의학 확인.
 

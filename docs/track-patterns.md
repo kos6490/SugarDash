@@ -70,6 +70,6 @@ Project 창에서 `Assets > _Project > Art > World > TrackPatterns`를 클릭하
 
 1. Inspector에서 고친 뒤 Cmd+S로 저장한다(에셋도 저장해야 파일에 남는다).
 2. Console에 노란 경고가 없는지 본다.
-3. `DevRun`을 열고 Play해서 직접 지나가 본다. 시작 직후에는 쉬운 패턴만, 달린 거리가 늘면 새 패턴이 섞여 나온다.
+3. `Game` 씬을 열고 Play해서 직접 지나가 본다. 시작 직후에는 쉬운 패턴만, 달린 거리가 늘면 새 패턴이 섞여 나온다.
 4. 테스트 창(`Window > General > Test Runner`)에서 `EditMode` 탭 → `TrackPatternTests`를 펼쳐 `ProjectAsset_PassesRules_AndSpacing`을 선택하고 `Run Selected`. 초록색이면 된다.
 5. 커밋해 push한다.

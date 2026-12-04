@@ -2,7 +2,10 @@
 
 3레인 러너, 혈당바, 측정기 버튼, 4단계 선택 패널로 코어 루프를 에디터에서 확인하는 씬을 만든다. 개발용 임시 설정(실제 수치 아님)으로 실행한다. 단축키는 macOS 기준이다(Windows는 Cmd 대신 Ctrl).
 
-> **이미 `DevRun` 씬을 만들어 둔 경우**: 처음부터 다시 만들 필요 없다. 아래 순서만 하면 된다.
+- 이 씬은 `Assets/Scenes/Game.unity`(예전 이름 `DevRun`)이고 정식 게임 씬이다. 빌드에는 이 씬 하나만 들어간다([build.md](build.md) 4절).
+- 에디터에서 Play하면 개발용 임시 설정을 쓰고, APK에서는 정식 설정(`game-config.json`, `game-config.type2.json`, `level-config.json`)을 쓴다. 에디터에서도 정식 설정으로 해 보려면 `Bootstrapper`의 `Use Dev Config In Editor` 체크를 끈다(시험 뒤 다시 켠다).
+
+> **이미 `Game` 씬이 있는 경우**: 처음부터 다시 만들 필요 없다. 아래 순서만 하면 된다.
 > 1. 0절을 다시 훑어본다.
 > 2. Hierarchy에서 `Canvas > Hud > DevSnackButton`이 남아 있으면 선택해 Delete 키로 지운다(러너의 트랙 간식이 대신한다).
 > 3. `Player`, `Track`, `Input`이 없으면 7절(러너)을 따라 만들고, 8절 3번 표의 `Player`, `Track`, `Input` 칸을 연결한다.
@@ -47,8 +50,8 @@ Unity 에디터 기본 배치:
 2. 뜨는 `New Scene` 창 왼쪽 목록에서 **`Basic (URP)`**를 고르고 오른쪽 아래 `Create`를 누른다.
    - 이전 씬을 저장할지 물으면 `Don't Save`를 누른다(이미 두 번 만든 빈 씬은 버려도 된다).
 3. 메뉴 `File > Save As...` (Cmd+Shift+S).
-4. 저장 창에서 프로젝트의 `Assets` → `Scenes` 폴더로 이동하고, 이름을 `DevRun`으로 적은 뒤 `Save`.
-5. Project 창에서 `Assets > Scenes`를 열어 `DevRun` 파일이 보이는지 확인한다. Hierarchy 맨 위 이름도 `DevRun`으로 바뀐다.
+4. 저장 창에서 프로젝트의 `Assets` → `Scenes` 폴더로 이동하고, 이름을 `Game`으로 적은 뒤 `Save`.
+5. Project 창에서 `Assets > Scenes`를 열어 `Game` 파일이 보이는지 확인한다. Hierarchy 맨 위 이름도 `Game`으로 바뀐다.
 
 ## 2. 실행 화면 비율 맞추기 (세로 화면)
 
@@ -69,7 +72,7 @@ Unity 에디터 기본 배치:
 
 ### 3.1 화면 프리팹
 
-`Canvas` 아래 화면은 화면마다 프리팹으로 나뉘어 있다. `DevRun` 씬에는 프리팹 인스턴스가 놓여 있다(Hierarchy에서 파란 글자로 보인다).
+`Canvas` 아래 화면은 화면마다 프리팹으로 나뉘어 있다. `Game` 씬에는 프리팹 인스턴스가 놓여 있다(Hierarchy에서 파란 글자로 보인다).
 
 | 화면 | 프리팹 | 만든 절 |
 | --- | --- | --- |
@@ -586,7 +589,7 @@ Unity 에디터 기본 배치:
 최종 Hierarchy 모양:
 
 ```
-DevRun
+Game
 ├── Main Camera
 ├── Directional Light
 ├── Global Volume        (Basic (URP) 템플릿에 따라 없을 수 있음)
